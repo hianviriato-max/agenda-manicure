@@ -11,8 +11,8 @@ window.APP_CONFIG = {
   NOME_APP: 'Agenda da Manicure',
 
   // Supabase (banco de dados online) → Project Settings → API
-  SUPABASE_URL: '',   // ex.: 'https://abcdefghijk.supabase.co'
-  SUPABASE_KEY: '',   // chave pública: "publishable" (sb_publishable_...) ou "anon"
+  SUPABASE_URL: 'https://femkkryauazahnnytcim.supabase.co',   // ex.: 'https://abcdefghijk.supabase.co'
+  SUPABASE_KEY: 'sb_publishable_k_DfbWolUofE5ba_cp6TuA_7-gTFiLA',   // chave pública: "publishable" (sb_publishable_...) ou "anon"
 
   // Notificações no celular (opcional) → gere em ferramentas/gerar-chaves.html
   VAPID_PUBLIC_KEY: '',
