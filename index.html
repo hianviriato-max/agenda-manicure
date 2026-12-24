@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agenda da Manicure</title>
+  <meta name="claude:search" content="Demonstração interativa de um app de agenda para manicures ligado a um site de agendamento: dois celulares lado a lado, o app da manicure e o site da cliente, com cadastro, ficha de anamnese, escolha de horário e aviso de nova reserva em tempo real. Visual em vermelho-esmalte e rosa-nude.">
+  <meta name="description" content="App de agenda para manicure com site de agendamento e ficha de anamnese das clientes.">
+  <meta name="theme-color" content="#8a1538">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Fraunces:opsz,wght@9..144,600&display=swap">
+  <link rel="stylesheet" href="css/estilo.css">
+  <link rel="stylesheet" href="css/demo.css">
+  <script src="config.js"></script>
+</head>
+<body class="demo">
+  <header class="demo-faixa">
+    <div class="demo-in">
+      <p class="demo-marca"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2h6v5H9z"/><path d="M7.5 7h9a1.5 1.5 0 0 1 1.5 1.5V20a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8.5A1.5 1.5 0 0 1 7.5 7z"/><path d="M9 12v6"/></svg><span id="nome-app">Agenda da Manicure</span></p>
+      <h1>App da manicure + site de agendamento para as clientes</h1>
+      <p class="demo-lead" id="lead">Experimente os dois lados: faça um cadastro de teste no site da cliente, escolha um horário e veja o aviso chegar no app da manicure.</p>
+    </div>
+  </header>
+
+  <!-- MODO DEMONSTRAÇÃO -->
+  <div id="modo-demo">
+    <div class="demo-abas" role="tablist" aria-label="Escolha o lado">
+      <button type="button" role="tab" id="aba-app" aria-controls="ap-app" aria-selected="true">App da manicure<span class="demo-badge" hidden>1</span></button>
+      <button type="button" role="tab" id="aba-site" aria-controls="ap-site" aria-selected="false">Site da cliente</button>
+    </div>
+    <main class="demo-palco">
+      <figure class="aparelho ativo" id="ap-app">
+        <figcaption><strong>App da manicure</strong><span>instalado no celular dela</span></figcaption>
+        <div class="moldura"><iframe data-src="app.html?ponte=1#hoje" title="App da manicure"></iframe></div>
+      </figure>
+      <figure class="aparelho" id="ap-site">
+        <figcaption><strong>Site de agendamento</strong><span>o link que a cliente recebe</span></figcaption>
+        <div class="moldura"><iframe data-src="agendar.html?p=demo&amp;ponte=1" title="Site de agendamento da cliente"></iframe></div>
+      </figure>
+    </main>
+    <p class="demo-nota">Dados de exemplo: clientes, telefones e horários são fictícios e ficam só neste navegador.</p>
+
+    <section class="demo-passos">
+      <h2>Como funciona</h2>
+      <ol>
+        <li><strong>A manicure monta a agenda</strong><span>Escolhe semana, quinzena ou mês, os dias de atendimento e os horários de início. Cada atendimento dura em média 3 horas.</span></li>
+        <li><strong>Manda o link para as clientes</strong><span>Pelo WhatsApp ou Instagram. É o mesmo link para todas.</span></li>
+        <li><strong>A cliente faz a ficha uma vez só</strong><span>Dados e anamnese: saúde, alergias, unhas e preferências. Nas próximas vezes, só escolhe o horário.</span></li>
+        <li><strong>A reserva cai no celular da manicure</strong><span>Com nome, dia e hora. Antes de atender, ela vê os alertas de saúde da ficha.</span></li>
+      </ol>
+    </section>
+  </div>
+
+  <!-- MODO PRODUÇÃO (quando o config.js tem o Supabase) -->
+  <main id="modo-real" class="real" hidden>
+    <a class="opcao principal" href="app.html">
+      <span class="op-ic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
+      <span><strong>Sou manicure</strong><small>Entrar no app ou criar minha conta</small></span>
+    </a>
+    <div class="opcao">
+      <span class="op-ic"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+      <span><strong>Sou cliente</strong><small>Use o link de agendamento que a sua manicure enviou.</small></span>
+    </div>
+  </main>
+
+  <div class="toasts demo-toasts" aria-live="polite"></div>
+
+  <script>
+    // Quem abre esta página pode forçar o tema (data-theme="light" ou "dark" no <html>).
+    // Repassa o mesmo tema para os dois celulares; sem o atributo, eles seguem o tema do aparelho.
+    (() => {
+      const raiz = document.documentElement;
+      const quadros = [...document.querySelectorAll('.moldura iframe')];
+      const aplicar = (q) => {
+        try {
+          const html = q.contentDocument && q.contentDocument.documentElement;
+          if (!html) return;
+          const tema = raiz.getAttribute('data-theme');
+          if (tema) html.setAttribute('data-theme', tema); else html.removeAttribute('data-theme');
+        } catch (e) { /* quadro de outra origem: fica com o tema do aparelho */ }
+      };
+      // aplica cedo, assim que a página do quadro começa a montar, para não piscar no tema errado
+      const cedo = (q, ate) => {
+        try {
+          const d = q.contentDocument;
+          if (d && d.URL !== 'about:blank' && d.documentElement) return aplicar(q);
+        } catch (e) { return; }
+        if (Date.now() < ate) requestAnimationFrame(() => cedo(q, ate));
+      };
+      quadros.forEach((q) => {
+        q.addEventListener('load', () => aplicar(q)); // inclui recargas (ex.: "recomeçar")
+        new MutationObserver(() => cedo(q, Date.now() + 10000)).observe(q, { attributes: true, attributeFilter: ['src'] });
+      });
+      new MutationObserver(() => quadros.forEach(aplicar)).observe(raiz, { attributes: true, attributeFilter: ['data-theme'] });
+    })();
+  </script>
+
+  <script type="module">
+    import { MODO, CONFIG } from './js/api.js';
+    {
+      const nome = CONFIG.NOME_APP || 'Agenda da Manicure';
+      document.getElementById('nome-app').textContent = nome;
+      if (MODO !== 'demo') {
+        document.getElementById('modo-demo').hidden = true;
+        document.getElementById('modo-real').hidden = false;
+        document.getElementById('lead').textContent = 'Agenda, atendimentos do dia e fichas de anamnese das clientes num só lugar.';
+      } else {
+        const { criarApiDemo } = await import('./js/api-demo.js');
+        const api = criarApiDemo();
+        const quadros = [...document.querySelectorAll('iframe[data-src]')];
+        const ehQuadro = (src) => quadros.some((q) => q.contentWindow === src);
+        const enviar = (msg) => quadros.forEach((q) => q.contentWindow?.postMessage(msg, '*'));
+
+        // "Servidor" da demonstração: os dois quadros falam com o mesmo banco de exemplo
+        addEventListener('message', async (e) => {
+          if (!ehQuadro(e.source)) return;
+          const m = e.data || {};
+          if (m.tipo !== 'api') return;
+          try {
+            if (typeof api[m.metodo] !== 'function') throw Object.assign(new Error('METODO_DESCONHECIDO'), { codigo: 'METODO_DESCONHECIDO' });
+            const valor = await api[m.metodo](...(m.args || []));
+            e.source.postMessage({ tipo: 'api-resp', id: m.id, ok: true, valor: valor === undefined ? null : valor }, '*');
+          } catch (err) {
+            e.source.postMessage({ tipo: 'api-resp', id: m.id, ok: false, erro: err.codigo || err.message || 'ERRO' }, '*');
+          }
+        });
+
+        // abas (celular estreito)
+        const abas = { app: document.getElementById('aba-app'), site: document.getElementById('aba-site') };
+        const aparelhos = { app: document.getElementById('ap-app'), site: document.getElementById('ap-site') };
+        const badge = abas.app.querySelector('.demo-badge');
+        const mostrar = (lado) => {
+          for (const k of ['app', 'site']) {
+            abas[k].setAttribute('aria-selected', String(k === lado));
+            aparelhos[k].classList.toggle('ativo', k === lado);
+          }
+          if (lado === 'app') badge.hidden = true;
+        };
+        abas.app.addEventListener('click', () => mostrar('app'));
+        abas.site.addEventListener('click', () => mostrar('site'));
+
+        const caixa = document.querySelector('.demo-toasts');
+        api.aoNotificar((n) => {
+          enviar({ tipo: 'evento', nome: 'notificacao', dados: n });
+          aparelhos.app.classList.remove('pisca');
+          void aparelhos.app.offsetWidth;
+          aparelhos.app.classList.add('pisca');
+          if (!aparelhos.app.classList.contains('ativo') && getComputedStyle(abas.app).display !== 'none') {
+            badge.hidden = false;
+            const t = document.createElement('div');
+            t.className = 'toast destaque';
+            const s = document.createElement('span');
+            s.textContent = `${n.titulo}: ${n.mensagem}`;
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = 'Ver no app';
+            b.onclick = () => { mostrar('app'); t.remove(); };
+            t.append(s, b);
+            caixa.append(t);
+            setTimeout(() => t.remove(), 9000);
+          }
+        });
+        api.aoMudarAgenda((d) => enviar({ tipo: 'evento', nome: 'agenda', dados: d }));
+
+        // só carrega os quadros depois que o "servidor" está ouvindo
+        quadros.forEach((q) => { q.src = q.dataset.src; });
+      }
+    }
+  </script>
+</body>
+</html>

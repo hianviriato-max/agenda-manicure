@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>Teste api-supabase no navegador</title></head>
+<body>
+<p id="estado">carregando…</p>
+<script>
+  window.APP_CONFIG = { SUPABASE_URL: 'https://teste.supabase.co', SUPABASE_KEY: 'sb_publishable_teste123' };
+</script>
+<script type="module">
+  import { criarApiSupabase } from '../../js/api-supabase.js';
+  try {
+    window.api = await criarApiSupabase(window.APP_CONFIG);
+    document.getElementById('estado').textContent = 'pronto';
+  } catch (e) {
+    document.getElementById('estado').textContent = 'erro: ' + e.message;
+  }
+</script>
+</body>
+</html>
