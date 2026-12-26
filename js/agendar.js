@@ -1,5 +1,6 @@
 // Site de agendamento da cliente, em 3 passos: serviço, dia e hora, seus dados.
 // Na primeira vez, "seus dados" inclui o cadastro com a ficha de anamnese (uma vez só).
+// O modelo das unhas (formato, comprimento e cor) pode mudar a cada horário.
 import { carregarApi, MODO, CONFIG, mensagemErro, avisarDemo } from './api.js';
 import { $, icone, toast, confirmar, comCarregando, carregandoHTML, calendarioHTML, erroCampo, limparErros } from './ui.js';
 import {
@@ -7,7 +8,7 @@ import {
   intervaloTexto, duracaoTexto, formatarTelefone, mascaraTelefone, mascaraData, linkWhatsApp, primeiroNome,
   telefoneValido, normalizarTelefone, lerData,
 } from './util.js';
-import { SECOES, formHTML, ligarForm, lerForm, marcarFaltando } from './anamnese.js';
+import { SECOES, MODELO, TERMO_VERSAO, termos, formHTML, ligarForm, lerForm, marcarFaltando, atualizar, modeloDe, modeloTexto } from './anamnese.js';
 import { aplicarAparencia, aplicarGuardada, normalizarAparencia, topoSiteHTML, passosHTML } from './tema.js';
 
 const raiz = document.getElementById('raiz');
@@ -20,13 +21,15 @@ const K_APARENCIA = `am-aparencia-${SLUG}`;
 const GUARDAR_FICHA_MS = 7 * 864e5;
 const TEL_INVALIDO = 'Confira o telefone, com DDD.';
 aplicarGuardada(K_APARENCIA);
+const VERSAO_FICHA = 2; // muda quando as perguntas mudam: rascunho antigo volta para a primeira parte da ficha
+function cadVazio() { return { v: VERSAO_FICHA, passo: 1, dados: {}, anamnese: {} }; }
 const S = {
   api: null, perfil: null, token: null, sessao: null,
   servico: '', livres: [], mes: null, dia: null, escolhido: null, recemCadastrada: false,
-  cad: { passo: 1, dados: {}, anamnese: {} }, fichaGuardada: false, memoria: {},
+  cad: cadVazio(), fichaGuardada: false, modelo: null, memoria: {},
 };
 const tz = () => S.perfil?.fuso || FUSO_PADRAO;
-const PASSOS = [{ id: 'dados', titulo: 'Seus dados' }, ...SECOES.map((s) => ({ id: s.id, titulo: s.titulo }))];
+const PASSOS = ['dados', ...SECOES.map((s) => s.id), 'termo'];
 
 // armazenamento tolerante (alguns navegadores bloqueiam)
 const loja = (tipo) => ({
@@ -71,9 +74,11 @@ async function iniciar() {
 function lerRascunho() {
   try {
     const g = JSON.parse(local.get(K_FICHA) || 'null');
-    if (g && Date.now() - g.em < GUARDAR_FICHA_MS) { S.cad = { ...S.cad, ...g.cad }; S.servico = g.servico || ''; S.fichaGuardada = true; }
+    if (g && Date.now() - g.em < GUARDAR_FICHA_MS) { S.cad = { ...S.cad, v: 1, ...g.cad }; S.servico = g.servico || ''; S.fichaGuardada = true; }
     else if (g) local.del(K_FICHA);
-    S.cad = { ...S.cad, ...JSON.parse(sessao.get(K_RASCUNHO) || '{}') };
+    const r = JSON.parse(sessao.get(K_RASCUNHO) || 'null');
+    if (r) S.cad = { ...S.cad, v: 1, ...r };
+    if (S.cad.v !== VERSAO_FICHA) S.cad = { ...S.cad, v: VERSAO_FICHA, passo: Math.min(S.cad.passo, 2), anamnese: atualizar(S.cad.anamnese) };
   } catch { /* rascunho inválido */ }
 }
 
@@ -243,6 +248,7 @@ function telaEntrar(telefone = '', aviso = '') {
       try {
         const r = await S.api.identificarCliente(SLUG, tel, nasc);
         entrouCom(r.token);
+        S.modelo = null;
         S.recemCadastrada = false; // quem entra com cadastro antigo responde se algo mudou na saúde
         apagarRascunho(); // já tem cadastro: não deixa respostas de saúde no aparelho
         await carregarSessao();
@@ -279,11 +285,11 @@ function apagarRascunho() {
   sessao.del(K_RASCUNHO);
   local.del(K_FICHA);
   S.fichaGuardada = false;
-  S.cad = { passo: 1, dados: {}, anamnese: {} };
+  S.cad = cadVazio();
 }
 
 function progressoHTML() {
-  const n = S.cad.passo - 1, total = SECOES.length;
+  const n = S.cad.passo - 1, total = PASSOS.length - 1;
   return `<div class="progresso" aria-label="Parte ${n} de ${total} da ficha">
     <div class="prog-txt"><span>Parte ${n} de ${total}</span></div>
     <div class="prog-barra"><i style="width:${(n / total) * 100}%"></i></div>
@@ -309,22 +315,24 @@ function telaCadastro(aviso = '') {
       <label class="campo"><span>Nome completo</span><input id="cd-nome" autocomplete="name" maxlength="120" value="${esc(d.nome || '')}"></label>
       <label class="campo"><span>WhatsApp</span><input id="cd-tel" inputmode="tel" autocomplete="tel" placeholder="(11) 98765-4321" value="${esc(mascaraTelefone(d.telefone || ''))}"></label>
       <label class="campo"><span>Data de nascimento</span><input id="cd-nasc" inputmode="numeric" autocomplete="bday" placeholder="DD/MM/AAAA" maxlength="10" value="${esc(d.nascimentoTxt || '')}"></label>
+      <label class="campo"><span>E-mail <span class="opc">opcional</span></span><input id="cd-email" type="email" autocomplete="email" maxlength="160" value="${esc(d.email || '')}"></label>
+      <label class="campo"><span>Endereço <span class="opc">opcional</span></span><input id="cd-end" autocomplete="street-address" maxlength="200" value="${esc(d.endereco || '')}"></label>
       <div class="duas">
-        <label class="campo"><span>E-mail <span class="opc">opcional</span></span><input id="cd-email" type="email" autocomplete="email" maxlength="160" value="${esc(d.email || '')}"></label>
+        <label class="campo"><span>Profissão <span class="opc">opcional</span></span><input id="cd-prof" autocomplete="organization-title" maxlength="80" value="${esc(d.profissao || '')}"></label>
         <label class="campo"><span>Instagram <span class="opc">opcional</span></span><input id="cd-insta" maxlength="60" placeholder="@" value="${esc(d.instagram || '')}"></label>
       </div>
       <label class="campo"><span>Como conheceu a manicure? <span class="opc">opcional</span></span>
         <select id="cd-como">${['', 'Instagram', 'Indicação', 'Google', 'Passou na frente', 'Outro'].map((o) => `<option value="${o}" ${o === (d.como_conheceu || '') ? 'selected' : ''}>${o || 'Escolha'}</option>`).join('')}</select></label>`;
-  } else {
-    const secao = PASSOS[n - 1].id;
-    corpo = formHTML(S.cad.anamnese, { secaoId: secao });
-    if (ultimo) {
-      corpo += `<fieldset class="consentimento">
-        <label class="check"><input type="checkbox" id="cd-verdade"><span>Declaro que as informações que dei são verdadeiras.</span></label>
-        <label class="check"><input type="checkbox" id="cd-lgpd"><span>Autorizo ${esc(S.perfil.nome)} a guardar estes dados, inclusive os de saúde, apenas para o meu atendimento. Posso pedir para apagar quando quiser.</span></label>
-      </fieldset>`;
-    }
-  }
+  } else if (ultimo) {
+    corpo = `<section class="secao-ficha">
+      <h3>Termo de ciência e autorização</h3>
+      <p class="sub">Leia e marque cada item para enviar sua ficha.</p>
+      <fieldset class="consentimento">
+        ${termos(S.perfil.nome).map((t) => `<label class="check"><input type="checkbox" id="cd-${t.id}" name="termo"><span>${esc(t.texto)}</span></label>`).join('')}
+      </fieldset>
+      <p class="assinatura"><span>Assinatura da cliente</span><strong>${esc(d.nome || '')}</strong><small>${esc(diaLongo(hojeChave(tz())))}</small></p>
+    </section>`;
+  } else corpo = formHTML(S.cad.anamnese, { secaoId: PASSOS[n - 1] });
   mostrar(`
     <section class="cartao cadastro">
       ${S.escolhido ? passos('Seus dados') : ''}
@@ -361,11 +369,14 @@ function lerPasso(form) {
     S.cad.dados = {
       nome: v('cd-nome').replace(/\s+/g, ' '), telefone: normalizarTelefone(v('cd-tel')), nascimentoTxt: v('cd-nasc'),
       nascimento: lerData(v('cd-nasc')), email: v('cd-email'), instagram: v('cd-insta'), como_conheceu: v('cd-como'),
+      profissao: v('cd-prof'), endereco: v('cd-end'),
     };
     return [];
   }
-  const { respostas, faltando } = lerForm(form, { secaoId: PASSOS[n - 1].id });
-  const doPasso = new Set(SECOES.find((s) => s.id === PASSOS[n - 1].id).perguntas.flatMap((p) => [p.id, p.id + '_det']));
+  const secao = SECOES.find((s) => s.id === PASSOS[n - 1]);
+  if (!secao) return []; // última parte: o termo
+  const { respostas, faltando } = lerForm(form, { secaoId: secao.id });
+  const doPasso = new Set(secao.perguntas.flatMap((p) => [p.id, p.id + '_det']));
   for (const k of Object.keys(S.cad.anamnese)) if (doPasso.has(k)) delete S.cad.anamnese[k];
   Object.assign(S.cad.anamnese, respostas);
   return faltando;
@@ -394,14 +405,14 @@ async function avancarCadastro(form) {
     salvarRascunho();
     return telaCadastro();
   }
-  if (!form.querySelector('#cd-verdade').checked || !form.querySelector('#cd-lgpd').checked) {
-    return erroForm(form, 'Para enviar, marque as duas confirmações acima.');
-  }
+  if (form.querySelector('[name=termo]:not(:checked)')) return erroForm(form, 'Para enviar, marque todos os itens do termo.');
   await comCarregando(form.querySelector('[type=submit]'), async () => {
     try {
-      const { nascimentoTxt, ...dados } = S.cad.dados;
-      const r = await S.api.cadastrarCliente(SLUG, { ...dados, consentimento: true }, S.cad.anamnese);
+      const { nascimentoTxt, profissao, endereco, ...dados } = S.cad.dados;
+      const extras = Object.fromEntries(Object.entries({ profissao, endereco }).filter(([, x]) => x));
+      const r = await S.api.cadastrarCliente(SLUG, { ...dados, consentimento: true }, { ...S.cad.anamnese, ...extras, termo: TERMO_VERSAO });
       entrouCom(r.token);
+      S.modelo = modeloDe(S.cad.anamnese);
       apagarRascunho();
       S.recemCadastrada = true;
       await carregarSessao();
@@ -508,8 +519,18 @@ function desenharAgenda(foco = false) {
 // =====================================================================
 //  PASSO 3: CONFIRMAR
 // =====================================================================
+function modeloHTML() {
+  const texto = modeloTexto(S.modelo);
+  return `<section class="modelo">
+    <div class="modelo-topo"><div><strong>Suas unhas desta vez</strong><span id="modelo-texto">${texto ? esc(texto) : 'Escolha como prefere. É opcional.'}</span></div>
+      ${texto ? '<button type="button" class="btn-link" data-acao="mudar-modelo">Mudar</button>' : ''}</div>
+    <div id="modelo-campos" ${texto ? 'hidden' : ''}>${formHTML(S.modelo, { secoes: [MODELO], prefixo: 'md-' })}</div>
+  </section>`;
+}
+
 function telaConfirmar() {
   const h = S.escolhido;
+  S.modelo ||= modeloDe(S.sessao?.preferencias); // já vem com a última escolha dela
   mostrar(`
     <section class="cartao">
       ${passos('Seus dados')}
@@ -517,10 +538,11 @@ function telaConfirmar() {
       ${resumoHorario()}
       <form id="f-confirmar" class="form" novalidate>
         <p>Agendamento para <strong>${esc(S.sessao?.nome || '')}</strong>.</p>
+        ${modeloHTML()}
         <label class="campo"><span>Recado para a manicure <span class="opc">opcional</span></span>
           <textarea id="cf-obs" rows="2" maxlength="500" placeholder="Ex.: quero tirar o alongamento antigo"></textarea></label>
         ${S.recemCadastrada ? '' : `<fieldset class="q" data-q="mudou">
-          <legend>Algo mudou na sua saúde desde o cadastro? (gravidez, remédio novo, alergia, cirurgia)</legend>
+          <legend>Algo mudou na sua saúde desde a ficha? (gravidez, remédio novo, alergia, infecção ou ferimento nas mãos ou unhas)</legend>
           <div class="pills" role="radiogroup">
             <input type="radio" class="sr" name="cf-mudou" id="cf-mudou-n" value="Não" checked><label for="cf-mudou-n">Não</label>
             <input type="radio" class="sr" name="cf-mudou" id="cf-mudou-s" value="Sim"><label for="cf-mudou-s">Sim</label>
@@ -536,7 +558,13 @@ function telaConfirmar() {
       <p class="nao-sou">Não é você? <button type="button" class="btn-link" data-acao="trocar-cadastro">Usar outro cadastro</button></p>
     </section>`);
   const form = $('#f-confirmar');
+  ligarForm(form, 'md-');
+  const lerModelo = () => {
+    S.modelo = lerForm(form, { secoes: [MODELO], prefixo: 'md-' }).respostas;
+    $('#modelo-texto').textContent = modeloTexto(S.modelo) || 'Escolha como prefere. É opcional.';
+  };
   form.addEventListener('change', (e) => {
+    lerModelo();
     if (e.target.name === 'cf-mudou') {
       const box = form.querySelector('#cf-mudou-det');
       box.hidden = e.target.value !== 'Sim';
@@ -550,16 +578,19 @@ function telaConfirmar() {
     const mudou = form.querySelector('[name=cf-mudou]:checked')?.value === 'Sim';
     const saude = mudou ? form.querySelector('#cf-saude').value.trim() : '';
     if (mudou && !saude) return erroCampo(form.querySelector('#cf-saude'));
+    lerModelo();
     comCarregando(form.querySelector('[type=submit]'), async () => {
       try {
         const r = await S.api.agendar(SLUG, S.token, {
           horario_id: h.id, servico: S.servico, observacoes: form.querySelector('#cf-obs').value.trim(), mudanca_saude: saude,
+          preferencias: S.modelo,
         });
         S.api.enviarPush?.(r.notificacao_id);
         avisarDemo('agendou', { nome: S.sessao?.nome });
         S.recemCadastrada = false;
         S.escolhido = null;
         S.servico = '';
+        S.modelo = null;
         await carregarSessao();
         telaSucesso(r);
       } catch (err) {
@@ -622,7 +653,8 @@ document.addEventListener('click', async (e) => {
     case 'servico-voltar': return temServicos() ? telaServico() : telaInicio(true);
     case 'salvar-depois': return salvarParaDepois();
     case 'apagar-ficha': apagarRascunho(); toast('Ficha apagada deste celular.'); return telaInicio();
-    case 'trocar-cadastro': local.del(K_TOKEN); S.token = null; S.sessao = null; S.recemCadastrada = false; return telaEntrar();
+    case 'trocar-cadastro': local.del(K_TOKEN); S.token = null; S.sessao = null; S.modelo = null; S.recemCadastrada = false; return telaEntrar();
+    case 'mudar-modelo': $('#modelo-campos').hidden = false; el.remove(); $('#modelo-campos input')?.focus({ preventScroll: true }); return;
     case 'entrar': return telaEntrar(S.cad.dados.telefone || '');
     case 'cadastro': return telaCadastro();
     case 'passo-voltar': {
@@ -675,7 +707,7 @@ document.addEventListener('click', async (e) => {
     }
     case 'sair': {
       local.del(K_TOKEN);
-      S.token = null; S.sessao = null; S.recemCadastrada = false;
+      S.token = null; S.sessao = null; S.modelo = null; S.recemCadastrada = false;
       return telaInicio();
     }
     default:

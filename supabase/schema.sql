@@ -91,6 +91,11 @@ create table if not exists public.agendamentos (
   criado_em timestamptz not null default now(),
   check (fim > inicio)
 );
+-- ficha por horário: modelo das unhas (a cliente escolhe ao agendar) e avaliação (a manicure anota ao atender)
+alter table public.agendamentos add column if not exists preferencias jsonb not null default '{}'::jsonb
+  check (jsonb_typeof(preferencias) = 'object' and char_length(preferencias::text) <= 1000);
+alter table public.agendamentos add column if not exists avaliacao jsonb not null default '{}'::jsonb
+  check (jsonb_typeof(avaliacao) = 'object' and char_length(avaliacao::text) <= 8000);
 -- Um horário só pode ter UM atendimento ativo (impede reserva dupla)
 create unique index if not exists agendamentos_horario_ativo_uidx
   on public.agendamentos (horario_id) where status <> 'cancelado' and horario_id is not null;
@@ -391,10 +396,23 @@ begin
   return json_build_object('token', v_token, 'nome', v_cli.nome);
 end $$;
 
+-- Modelo das unhas: aceita só formato, comprimento e cor
+create or replace function privado.modelo_unhas(p jsonb) returns jsonb
+language sql immutable set search_path = '' as $$
+  select jsonb_strip_nulls(jsonb_build_object(
+    'formato', nullif(left(btrim(p->>'formato'), 80), ''),
+    'comprimento', nullif(left(btrim(p->>'comprimento'), 80), ''),
+    'cor', nullif(left(btrim(p->>'cor'), 80), '')));
+$$;
+
+-- "preferencias" = último modelo escolhido por ela (ou o da ficha), para já vir marcado no próximo horário
 create or replace function public.pub_sessao(p_slug text, p_token text) returns json
 language sql stable security definer set search_path = '' as $$
   select json_build_object(
     'nome', c.nome,
+    'preferencias', coalesce((
+      select privado.modelo_unhas(a.preferencias) from public.agendamentos a
+      where a.cliente_id = c.id and a.preferencias <> '{}'::jsonb order by a.criado_em desc limit 1), privado.modelo_unhas(c.anamnese)),
     'agendamentos', coalesce((
       select json_agg(json_build_object('id', a.id, 'inicio', a.inicio, 'fim', a.fim, 'servico', a.servico, 'status', a.status) order by a.inicio)
       from public.agendamentos a
@@ -407,9 +425,11 @@ language sql stable security definer set search_path = '' as $$
     and ac.token_hash = privado.hash(p_token);
 $$;
 
+drop function if exists public.pub_agendar(text, text, uuid, text, text, text); -- versão anterior, sem o modelo das unhas
 create or replace function public.pub_agendar(
   p_slug text, p_token text, p_horario_id uuid,
-  p_servico text default '', p_observacoes text default '', p_mudanca_saude text default ''
+  p_servico text default '', p_observacoes text default '', p_mudanca_saude text default '',
+  p_preferencias jsonb default '{}'::jsonb
 ) returns json
 language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -440,9 +460,10 @@ begin
     raise exception 'LIMITE_AGENDAMENTOS';
   end if;
 
-  insert into public.agendamentos (profissional_id, cliente_id, horario_id, inicio, fim, servico, observacoes, mudanca_saude, status, origem)
+  insert into public.agendamentos (profissional_id, cliente_id, horario_id, inicio, fim, servico, observacoes, mudanca_saude, preferencias, status, origem)
   values (v_prof.id, v_cli.id, v_h.id, v_h.inicio, v_h.fim,
           left(btrim(coalesce(p_servico, '')), 80), left(btrim(coalesce(p_observacoes, '')), 500), left(btrim(coalesce(p_mudanca_saude, '')), 500),
+          coalesce(privado.modelo_unhas(p_preferencias), '{}'::jsonb),
           case when v_prof.confirmacao_automatica then 'confirmado' else 'pendente' end, 'site')
   returning * into v_ag;
 
@@ -533,7 +554,7 @@ revoke all on function public.pub_horarios_livres(text, timestamptz, timestamptz
 revoke all on function public.pub_cadastrar(text, jsonb, jsonb) from public;
 revoke all on function public.pub_identificar(text, text, date) from public;
 revoke all on function public.pub_sessao(text, text) from public;
-revoke all on function public.pub_agendar(text, text, uuid, text, text, text) from public;
+revoke all on function public.pub_agendar(text, text, uuid, text, text, text, jsonb) from public;
 revoke all on function public.pub_cancelar(text, text, uuid) from public;
 revoke all on function public.slug_disponivel(text) from public, anon;
 revoke all on function public.criar_horarios(jsonb) from public, anon;
@@ -544,7 +565,7 @@ grant execute on function public.pub_horarios_livres(text, timestamptz, timestam
 grant execute on function public.pub_cadastrar(text, jsonb, jsonb) to anon, authenticated;
 grant execute on function public.pub_identificar(text, text, date) to anon, authenticated;
 grant execute on function public.pub_sessao(text, text) to anon, authenticated;
-grant execute on function public.pub_agendar(text, text, uuid, text, text, text) to anon, authenticated;
+grant execute on function public.pub_agendar(text, text, uuid, text, text, text, jsonb) to anon, authenticated;
 grant execute on function public.pub_cancelar(text, text, uuid) to anon, authenticated;
 grant execute on function public.slug_disponivel(text) to authenticated;
 grant execute on function public.criar_horarios(jsonb) to authenticated;

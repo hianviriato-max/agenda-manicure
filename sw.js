@@ -1,7 +1,7 @@
 // Service worker do app da manicure:
 //  - deixa o app abrir mesmo com internet ruim (guarda as telas);
 //  - mostra a notificação quando chega uma reserva (push).
-const VERSAO = 'agenda-v2';
+const VERSAO = 'agenda-v3';
 const ARQUIVOS = [
   './', './app.html', './agendar.html', './config.js', './manifest.webmanifest', './css/temas.css', './css/estilo.css',
   './js/app.js', './js/agendar.js', './js/api.js', './js/api-demo.js', './js/api-supabase.js', './js/ui.js', './js/tema.js',

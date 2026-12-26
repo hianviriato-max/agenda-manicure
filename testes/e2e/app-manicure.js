@@ -349,8 +349,8 @@ async function cliqueCard(p, nome, escopo = '#conteudo') {
   await view(p, 'Fernanda');
   checa((await txt(p, '.cliente-topo h2')) === 'Fernanda Rocha' && (await txt(p, '.cliente-topo .sub')) === '47 anos · nasceu em 22/01/1979', 'ficha: nome, idade e nascimento');
   const al = await p.$$eval('.alertas-lista .alerta-item', (as) => as.map((a) => a.innerText.replace(/\s+/g, ' ').trim()));
-  checa(al.length === 3 && al.some((a) => a.includes('Circulação') && a.includes('Varizes nas pernas')) && al.some((a) => a.includes('Anticoagulante')) && al.some((a) => a.includes('Pressão') && a.includes('Alta')), 'ficha: alertas de saúde: ' + al.join(' / '));
-  checa((await txt(p, '.ficha')).includes('Como é sua pressão?') && (await txt(p, '.ficha')).includes('Alta'), 'ficha: respostas da anamnese');
+  checa(al.length === 3 && al.some((a) => a.includes('Circulação')) && al.some((a) => a.includes('Remédio contínuo') && a.includes('Losartana e anticoagulante')) && al.some((a) => a.includes('Doença diagnosticada') && a.includes('Hipertensão')), 'ficha: alertas de saúde: ' + al.join(' / '));
+  checa((await txt(p, '.ficha')).includes('Você possui alguma doença diagnosticada?') && (await txt(p, '.ficha')).includes('Hipertensão'), 'ficha: respostas da anamnese');
   checa((await txt(p, '.ficha')).length > 0 && (await p.$$eval('.hist-item', (h) => h.length)) === 2, 'ficha: histórico de atendimentos');
   checa((await txt(p, '#conteudo')).includes('Preenchida pela cliente em'), 'ficha: data do preenchimento e autorização');
   checa(await p.$eval('#btn-obs', (b) => b.disabled), 'anotação: botão começa desativado');
@@ -377,26 +377,30 @@ async function cliqueCard(p, nome, escopo = '#conteudo') {
   await p.fill('#cl-nome', 'Fernanda Rocha Lima');
   await p.fill('#cl-email', 'fer@exemplo.com');
   await p.fill('#cl-insta', '@ferlima');
+  checa((await p.inputValue('#cl-prof')) === 'Cozinheira', 'editar dados: profissão da ficha');
+  await p.fill('#cl-end', 'Rua Nova, 7');
   await clicar(p, `${fE} [type=submit]`);
   await toastCom(p, 'Dados atualizados.');
   await esperarTexto(p, '.cliente-topo h2', 'Fernanda Rocha Lima');
   const contatos = await txt(p, '.contatos');
   checa(contatos.includes('fer@exemplo.com') && contatos.includes('@ferlima') && !contatos.includes('@@'), 'editar dados: e-mail e Instagram');
   checa((await p.$$eval('.alertas-lista .alerta-item', (a) => a.length)) === 3 && (await p.inputValue('#obs-cliente')) === 'Usar lixa macia.', 'editar dados mantém ficha e anotação');
+  const daFicha = await txt(p, '#conteudo section:has(> .ficha [class*=resumo]):last-of-type, #conteudo');
+  checa(daFicha.includes('Rua Nova, 7') && daFicha.includes('Termo aceito por Fernanda Rocha Lima em'), 'ficha: endereço e termo aceito');
   // editar ficha
   await clicar(p, '[data-acao="editar-ficha"]');
   const fFi = await folha(p, 'Ficha de anamnese');
-  checa(await p.$eval('#fa-pressao-1', (i) => i.checked), 'editar ficha: respostas atuais marcadas');
-  await clicar(p, 'label[for="fa-gestante-1"]');
+  checa(await p.$eval('#fa-doenca-0', (i) => i.checked) && (await p.inputValue('#fa-doenca_det')) === 'Hipertensão', 'editar ficha: respostas atuais marcadas');
+  await clicar(p, 'label[for="fa-gestante-0"]');
   await clicar(p, 'label[for="fa-alergia-0"]');
   checa(await p.$eval(`${fFi} [data-det="alergia"]`, (d) => !d.hidden), 'editar ficha: detalhe aparece no Sim');
   await p.fill('#fa-alergia_det', 'Dipirona');
-  await clicar(p, 'label[for="fa-anticoagulante-1"]');
+  await clicar(p, 'label[for="fa-circulacao-1"]');
   await clicar(p, `${fFi} [type=submit]`);
   await toastCom(p, 'Ficha salva.');
   await esperarTexto(p, '.alertas-lista', 'Dipirona');
   const al2 = await p.$$eval('.alertas-lista .alerta-item', (as) => as.map((a) => a.innerText.replace(/\s+/g, ' ').trim()));
-  checa(al2.length === 4 && al2.some((a) => a.includes('Gestação')) && !al2.some((a) => a.includes('Anticoagulante')), 'editar ficha: alertas atualizados: ' + al2.join(' / '));
+  checa(al2.length === 4 && al2.some((a) => a.includes('Gestação')) && !al2.some((a) => a.includes('Circulação')), 'editar ficha: alertas atualizados: ' + al2.join(' / '));
   // excluir cliente
   await ir(p, '#cliente-' + roberta.id, 'Roberta');
   const zapFicha = await p.$eval('#conteudo .alerta-box, #conteudo section:nth-of-type(2)', (s) => s.querySelector('a[href*="wa.me"]')?.href || '');
@@ -444,7 +448,7 @@ async function cliqueCard(p, nome, escopo = '#conteudo') {
   await p.fill('#aj-novo-serv', 'manicure');
   await clicar(p, '[data-acao="add-servico"]');
   const servs = await p.$$eval('#aj-servicos [data-serv]', (s) => s.map((x) => x.dataset.serv));
-  checa(servs.join() === 'Pé e mão,Manicure,Alongamento em gel,Manutenção do alongamento,Esmaltação em gel,Spa dos pés', 'Ajustes: remover e adicionar serviços (sem repetir): ' + servs.join());
+  checa(servs.join() === 'Pé e mão,Manicure,Esmaltação em gel,Molde F1,Molde russo,Blindagem,Pedicure premium,Reconstrução da unha do pé,Spa dos pés', 'Ajustes: remover e adicionar serviços (sem repetir): ' + servs.join());
   await clicar(p, '#aj-auto');
   await clicar(p, '#f-ajustes [type=submit]');
   await toastCom(p, 'Ajustes salvos.');

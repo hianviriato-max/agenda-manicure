@@ -5,6 +5,7 @@ import {
   FUSO_PADRAO, novoId, normalizarTelefone, telefoneValido, lerData, somarDias, hojeChave,
   paraInstante, diaSemana, quandoTexto, sobrepoe,
 } from './util.js';
+import { modeloDe } from './anamnese.js';
 
 const CHAVE = 'agenda-manicure-demo-v1';
 const ATIVOS = ['pendente', 'confirmado', 'concluido', 'faltou'];
@@ -28,7 +29,7 @@ function semear() {
     id: 'demo-prof', nome: 'Studio Bella Unhas', slug: 'demo', whatsapp: '11955550100',
     endereco: 'Rua das Flores, 120, sala 3 — Centro',
     bio: 'Atendimento com hora marcada, material esterilizado e muito carinho. Cada atendimento dura em média 3 horas.',
-    duracao_padrao: 180, servicos: ['Pé e mão', 'Manicure', 'Pedicure', 'Alongamento em gel', 'Manutenção do alongamento', 'Esmaltação em gel'],
+    duracao_padrao: 180, servicos: ['Pé e mão', 'Manicure', 'Pedicure', 'Esmaltação em gel', 'Molde F1', 'Molde russo', 'Blindagem', 'Pedicure premium', 'Reconstrução da unha do pé'],
     confirmacao_automatica: true, antecedencia_min_horas: 2, cancelamento_min_horas: 24, fuso: tz,
     email: 'demo@exemplo.com', apelido: 'Ana', aparencia: {},
   };
@@ -39,15 +40,15 @@ function semear() {
     consentimento_em: new Date(agora - (extra.diasAtras || 60) * 864e5).toISOString(),
     criado_em: new Date(agora - (extra.diasAtras || 60) * 864e5).toISOString(), token: null, falhas: 0, bloqueada_ate: null,
   });
-  const base = { pressao: 'Normal', gestante: 'Não', micose: 'Nunca tive', encravada: 'Não', diabetes: 'Não', alergia: 'Não', circulacao: 'Não', coracao: 'Não', anticoagulante: 'Não', medicamentos: 'Não', reacao: 'Não', sensibilidade: 'Não', fracas: 'Não', pes: 'Não' };
+  const base = { doenca: 'Não', alergia: 'Não', diabetes: 'Não', gestante: 'Não', medicamentos: 'Não', circulacao: 'Não', micose: 'Não', pele: 'Não', infeccao: 'Não', roer: 'Nunca', quimicos: 'Não', maos: 'Não', gel: 'Não', rejeicao_gel: 'Não', termo: '1' };
   const clientes = [
-    cli('Mariana Costa', '11955550101', '1988-03-12', { ...base, diabetes: 'Sim', diabetes_det: 'Tipo 2, controlada com remédio', medicamentos: 'Sim', medicamentos_det: 'Metformina', cuticula: 'Só empurrar', formato: 'Amendoada' }, { obs: 'Prefere esmaltes nude. Cuidado redobrado com a cutícula (diabetes).', diasAtras: 200 }),
-    cli('Juliana Alves', '11955550102', '1995-07-30', { ...base, alergia: 'Sim', alergia_det: 'Acetona e látex', micose: 'Já tive', cuticula: 'Retirar', formato: 'Quadrada' }, { como: 'Indicação', obs: 'Usar removedor sem acetona e luvas nitrílicas.', diasAtras: 150 }),
-    cli('Patrícia Lima', '11955550103', '1992-11-05', { ...base, gestante: 'Grávida', fracas: 'Sim', formato: 'Oval', obs: 'Estou de 5 meses.' }, { diasAtras: 40 }),
-    cli('Fernanda Rocha', '11955550104', '1979-01-22', { ...base, anticoagulante: 'Sim', circulacao: 'Sim', circulacao_det: 'Varizes nas pernas', pressao: 'Alta', cuticula: 'Só empurrar' }, { como: 'Google', diasAtras: 300 }),
-    cli('Camila Souza', '11955550105', '2001-04-18', { ...base, cuticula: 'Só empurrar', formato: 'Bailarina' }, { diasAtras: 90 }),
-    cli('Beatriz Martins', '11955550106', '1985-09-09', { ...base, encravada: 'Nos pés', sensibilidade: 'Sim', sensibilidade_det: 'Dedão do pé direito', pes: 'Sim', pes_det: 'Calcanhar rachado' }, { como: 'Passou na frente', diasAtras: 120 }),
-    cli('Larissa Mendes', '11955550107', '1998-12-01', { ...base, reacao: 'Sim', reacao_det: 'Coceira com cola de unha postiça', formato: 'Stiletto' }, { diasAtras: 1 }),
+    cli('Mariana Costa', '11955550101', '1988-03-12', { ...base, diabetes: 'Sim', medicamentos: 'Sim', medicamentos_det: 'Metformina', formato: 'Amêndoa', comprimento: 'Curto', cor: 'Nude rosado', profissao: 'Professora', endereco: 'Rua das Acácias, 45 — Centro' }, { obs: 'Prefere esmaltes nude. Cuidado redobrado com a cutícula (diabetes).', diasAtras: 200 }),
+    cli('Juliana Alves', '11955550102', '1995-07-30', { ...base, alergia: 'Sim', alergia_det: 'Acetona e látex', maos: 'Sim', gel: 'Sim', gel_det: '2 anos', formato: 'Quadrada', comprimento: 'Longo', cor: 'Vermelho', profissao: 'Designer' }, { como: 'Indicação', obs: 'Usar removedor sem acetona e luvas nitrílicas.', diasAtras: 150 }),
+    cli('Patrícia Lima', '11955550103', '1992-11-05', { ...base, gestante: 'Sim', roer: 'Às vezes', formato: 'Oval', comprimento: 'Curto', obs_pref: 'Prefiro produtos sem cheiro forte.', profissao: 'Advogada' }, { diasAtras: 40 }),
+    cli('Fernanda Rocha', '11955550104', '1979-01-22', { ...base, doenca: 'Sim', doenca_det: 'Hipertensão', medicamentos: 'Sim', medicamentos_det: 'Losartana e anticoagulante', circulacao: 'Sim', quimicos: 'Sim', formato: 'Redonda', comprimento: 'Curto', profissao: 'Cozinheira' }, { como: 'Google', diasAtras: 300 }),
+    cli('Camila Souza', '11955550105', '2001-04-18', { ...base, roer: 'Frequentemente', formato: 'Bailarina', comprimento: 'Longo', cor: 'Preto' }, { diasAtras: 90 }),
+    cli('Beatriz Martins', '11955550106', '1985-09-09', { ...base, micose: 'Sim', pele: 'Sim', infeccao: 'Sim', maos: 'Sim' }, { como: 'Passou na frente', diasAtras: 120 }),
+    cli('Larissa Mendes', '11955550107', '1998-12-01', { ...base, gel: 'Sim', gel_det: '6 meses', rejeicao_gel: 'Sim', formato: 'Stiletto', comprimento: 'Médio' }, { diasAtras: 1 }),
   ];
 
   // Horários: segunda a sábado, 08h, 11h e 14h (3 horas cada), de 14 dias atrás até 4 semanas à frente.
@@ -75,6 +76,7 @@ function semear() {
     const a = {
       id: novoId(), profissional_id: prof.id, cliente_id: c.id, horario_id: h.id, inicio: h.inicio, fim: h.fim,
       servico, observacoes: extra.obs || '', mudanca_saude: extra.saude || '',
+      preferencias: extra.modelo || {}, avaliacao: extra.avaliacao || {},
       status: extra.status || (passado ? 'concluido' : 'confirmado'), cancelado_por: null, origem: extra.origem || 'site',
       criado_em: new Date(agora - (extra.criadoHa || 72) * 36e5).toISOString(),
     };
@@ -83,14 +85,17 @@ function semear() {
   };
   const [mari, ju, pat, fer, cam, bia] = clientes;
   marcar(0, '08:00', mari, 'Pé e mão');
-  marcar(0, '14:00', ju, 'Alongamento em gel', { obs: 'Quero um tom vermelho bem fechado.' });
+  marcar(0, '14:00', ju, 'Molde F1', { obs: 'Quero um tom vermelho bem fechado.', modelo: { formato: 'Quadrada', comprimento: 'Longo', cor: 'Vermelho fechado' } });
   marcar(1, '11:00', pat, 'Pé e mão', { saude: 'Agora estou no 6º mês, com os pés um pouco inchados.' });
   const nFer = marcar(2, '08:00', fer, 'Pedicure', { criadoHa: 5 });
   marcar(2, '14:00', cam, 'Esmaltação em gel', { origem: 'app' });
   const nBia = marcar(4, '11:00', bia, 'Pé e mão', { criadoHa: 1 });
   marcar(7, '08:00', mari, 'Manicure');
   marcar(-2, '08:00', cam, 'Manicure');
-  marcar(-3, '14:00', ju, 'Manutenção do alongamento');
+  marcar(-3, '14:00', ju, 'Molde F1', {
+    modelo: { formato: 'Amêndoa', comprimento: 'Médio', cor: 'Nude' },
+    avaliacao: { unhas: 'Boas, um pouco ressecadas nas pontas.', cuticulas: 'Finas, sem inflamação.', molde: ['3', '5', '7'], molde_obs: 'Polegar justo: lixar a lateral antes de encaixar.' },
+  });
   marcar(-6, '11:00', bia, 'Pedicure', { status: 'faltou' });
   marcar(-9, '08:00', fer, 'Pé e mão');
   marcar(-12, '11:00', mari, 'Pé e mão');
@@ -110,6 +115,7 @@ function semear() {
 export function criarApiDemo() {
   let db = lerSalvo() || semear();
   db.profissional = { apelido: 'Ana', aparencia: {}, ...db.profissional }; // exemplo gravado por uma versão antiga
+  db.agendamentos.forEach((a) => { a.preferencias ||= {}; a.avaliacao ||= {}; });
   gravar(db);
   const ouvintes = { notificacao: new Set(), agenda: new Set() };
   const emitir = (tipo, dado) => ouvintes[tipo].forEach((fn) => { try { fn(copia(dado)); } catch (e) { console.error(e); } });
@@ -235,10 +241,12 @@ export function criarApiDemo() {
         .filter((a) => a.cliente_id === c.id && new Date(a.fim).getTime() > agora - 864e5 * 30)
         .sort((a, b) => a.inicio.localeCompare(b.inicio))
         .map(({ id, inicio, fim, servico, status }) => ({ id, inicio, fim, servico, status }));
-      return copia({ nome: c.nome, agendamentos: ags });
+      const ultimo = db.agendamentos.filter((a) => a.cliente_id === c.id && Object.keys(a.preferencias || {}).length)
+        .sort((a, b) => b.criado_em.localeCompare(a.criado_em))[0];
+      return copia({ nome: c.nome, preferencias: modeloDe(ultimo?.preferencias || c.anamnese), agendamentos: ags });
     },
 
-    async agendar(slug, token, { horario_id, servico, observacoes, mudanca_saude }) {
+    async agendar(slug, token, { horario_id, servico, observacoes, mudanca_saude, preferencias }) {
       await espera(300);
       checarSlug(slug);
       const c = clientePorToken(token);
@@ -253,6 +261,7 @@ export function criarApiDemo() {
         id: novoId(), profissional_id: prof().id, cliente_id: c.id, horario_id: h.id, inicio: h.inicio, fim: h.fim,
         servico: servicos.includes(servico) ? servico : (servico ? String(servico).slice(0, 80) : ''),
         observacoes: (observacoes || '').slice(0, 500), mudanca_saude: (mudanca_saude || '').slice(0, 500),
+        preferencias: modeloDe(preferencias), avaliacao: {},
         status: prof().confirmacao_automatica ? 'confirmado' : 'pendente', cancelado_por: null, origem: 'site',
         criado_em: new Date().toISOString(),
       };
@@ -357,7 +366,7 @@ export function criarApiDemo() {
       if (ocupado(h.id)) throw erro('HORARIO_INDISPONIVEL');
       const a = {
         id: novoId(), profissional_id: prof().id, cliente_id, horario_id: h.id, inicio: h.inicio, fim: h.fim,
-        servico: servico || '', observacoes: observacoes || '', mudanca_saude: '', status: 'confirmado', cancelado_por: null,
+        servico: servico || '', observacoes: observacoes || '', mudanca_saude: '', preferencias: {}, avaliacao: {}, status: 'confirmado', cancelado_por: null,
         origem: 'app', criado_em: new Date().toISOString(),
       };
       db.agendamentos.push(a);
@@ -369,7 +378,7 @@ export function criarApiDemo() {
       await espera(120);
       const a = db.agendamentos.find((x) => x.id === id);
       if (!a) throw erro('NAO_ENCONTRADO');
-      const ok = ['status', 'servico', 'observacoes', 'cancelado_por'];
+      const ok = ['status', 'servico', 'observacoes', 'cancelado_por', 'preferencias', 'avaliacao'];
       if (campos.status === 'cancelado' && !campos.cancelado_por) campos.cancelado_por = 'profissional';
       if (campos.status && campos.status !== 'cancelado') campos.cancelado_por = null;
       if (campos.status && campos.status !== 'cancelado' && a.status === 'cancelado' && a.horario_id && ocupado(a.horario_id)) throw erro('HORARIO_INDISPONIVEL');

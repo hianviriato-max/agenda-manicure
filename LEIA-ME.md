@@ -36,7 +36,8 @@ Dicas para a demonstração:
 **App da manicure**
 - **Hoje**: saudação com o seu nome, o próximo atendimento em destaque (com os alertas de saúde), o botão **+ Novo horário** (marcar uma cliente ou abrir um horário livre em qualquer dia), pedidos aguardando confirmação e o resto do dia.
 - **Agenda**: calendário do mês com horários livres e ocupados. Em **Montar agenda**, você escolhe **semana, quinzena ou mês**, os dias de atendimento, a duração (padrão de **3 horas**) e os horários de início. O app cria todos os horários de uma vez e pula os que já existem. Também dá para adicionar um horário avulso, remover um horário ou fechar um dia inteiro (feriado, folga).
-- **Atendimento**: dados da cliente, **alertas de saúde da ficha** (diabetes, alergias, anticoagulante, gestação, micose…), recado da cliente e se ela avisou alguma mudança na saúde. Botões para confirmar, concluir, marcar falta, cancelar e mensagens prontas no WhatsApp (confirmação, lembrete, cancelamento).
+- **Atendimento**: dados da cliente, **alertas de saúde da ficha** (diabetes, alergias, remédio contínuo, gestação, micose…), recado da cliente e se ela avisou alguma mudança na saúde. Botões para confirmar, concluir, marcar falta, cancelar e mensagens prontas no WhatsApp (confirmação, lembrete, cancelamento).
+- **Ficha do atendimento**: muda a cada visita. Guarda o modelo das unhas (formato, comprimento e cor), o estado das unhas, as cutículas e a numeração do **Molde F1**, que já vem preenchida com a da última vez.
 - **Clientes**: busca por nome ou telefone, ficha completa de anamnese, suas anotações particulares, histórico de atendimentos, agendamento manual (para quem marca pelo WhatsApp) e exclusão total dos dados.
 - **Fichas**: todas as fichas num lugar só, com busca e filtro das que têm alertas de saúde ou ainda não foram preenchidas.
 - **Meu link**: o endereço para enviar às clientes (copiar ou mandar no WhatsApp) e a **Aparência**: 6 layouts, 8 combinações de cores e 8 tipos de letra, com prévia antes de usar. As cores e as letras valem para o app e para o site; o layout, para o site.
@@ -45,7 +46,8 @@ Dicas para a demonstração:
 
 **Site da cliente**
 - Três passos: **serviço**, **dia e hora**, **seus dados**.
-- Na primeira vez, depois dos dados vem a **ficha de cuidado** (anamnese) em 3 partes curtas, com autorização de uso dos dados (LGPD). É feita **uma única vez**. Dá para **salvar e continuar depois** no mesmo aparelho (guarda por até 7 dias e apaga quando a ficha é enviada).
+- Na primeira vez, depois dos dados vem a **ficha de cuidado** (anamnese) em 4 partes curtas: histórico de saúde, hábitos, preferências e termo de ciência, com autorização de uso dos dados (LGPD). É feita **uma única vez**. Dá para **salvar e continuar depois** no mesmo aparelho (guarda por até 7 dias e apaga quando a ficha é enviada).
+- A cada horário, a cliente confirma ou muda o **modelo das unhas**. Já vem marcado com a última escolha dela.
 - Nas próximas vezes: a cliente entra com **telefone + data de nascimento** (o celular dela já fica lembrado) e só escolhe o horário.
 - Calendário mostra **apenas os horários que a manicure liberou** e que estão livres. Dois clientes nunca conseguem pegar o mesmo horário.
 - Confirmação com botão para salvar na agenda do celular e falar com a manicure no WhatsApp.
@@ -63,7 +65,7 @@ Siga o guia detalhado em **[`supabase/COMO-CONFIGURAR.md`](supabase/COMO-CONFIGU
 2. Em **SQL Editor**, cole todo o arquivo `supabase/schema.sql` e clique em **Run**.
 3. Em **Project Settings → API**, copie a **Project URL** e a chave pública (**publishable** ou **anon**).
 
-> **Já usava uma versão anterior?** Cole também o `supabase/atualizacao-aparencia.sql` no SQL Editor e clique em **Run**. Ele só acrescenta o que falta para a tela Aparência e não apaga nada.
+> **Já usava uma versão anterior?** Cole também o `supabase/atualizacao.sql` no SQL Editor e clique em **Run**. Ele só acrescenta o que falta para a tela Aparência e para a ficha do atendimento, e não apaga nada.
 
 ### Passo 2: preencher o `config.js`
 ```js

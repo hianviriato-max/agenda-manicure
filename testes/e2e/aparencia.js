@@ -117,7 +117,7 @@ const erro = (p, form, x) => p.waitForFunction(([f, t]) => [...document.querySel
   await esperarTexto(p, '#conta-fichas', '1 ficha');
   await clicar(p, '.item-cliente:not([hidden])');
   await p.waitForFunction(() => document.querySelector('#titulo').textContent === 'Ficha');
-  checa((await txt(p, '#conteudo')).includes('Fernanda Rocha') && (await txt(p, '.ficha')).includes('Como é sua pressão?') && (await txt(p, '.alerta-box')).includes('Anticoagulante'), 'Ficha: alertas e respostas');
+  checa((await txt(p, '#conteudo')).includes('Fernanda Rocha') && (await txt(p, '.ficha')).includes('Possui problemas de circulação?') && (await txt(p, '.alerta-box')).includes('Losartana e anticoagulante'), 'Ficha: alertas e respostas');
   checa((await p.$eval('.aba.ativa', (a) => a.dataset.aba)) === 'fichas', 'Ficha: aba Fichas continua marcada');
   await clicar(p, '[data-acao="voltar"]');
   await p.waitForSelector('#lista-fichas');

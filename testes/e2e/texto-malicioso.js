@@ -12,11 +12,13 @@ const X = '"><img src=x onerror="window.__xss=1">';
     await api.salvarPerfil({ nome: 'Studio ' + x, apelido: 'A' + x.slice(0, 38), bio: x, endereco: x, servicos: ['Manicure', 'Gel ' + x], aparencia: { estilo: x, cores: x, letras: x } });
     const livres = await api.horariosLivres('demo', new Date().toISOString(), new Date(Date.now() + 40 * 864e5).toISOString());
     const r = await api.cadastrarCliente('demo', { nome: 'Ana ' + x, telefone: '11977776666', nascimento: '1990-01-01', email: 'a@b.c', instagram: x, como_conheceu: x, consentimento: true },
-      { diabetes: 'Sim', diabetes_det: x, alergia: 'Sim', alergia_det: x, obs: x, medicamentos: 'Sim', medicamentos_det: x });
-    await api.agendar('demo', r.token, { horario_id: livres[0].id, servico: 'Gel ' + x, observacoes: x, mudanca_saude: x });
+      { diabetes: 'Sim', diabetes_det: x, alergia: 'Sim', alergia_det: x, obs: x, medicamentos: 'Sim', medicamentos_det: x, formato: x, cor: x, obs_pref: x, profissao: x, endereco: x, termo: '1' });
+    await api.agendar('demo', r.token, { horario_id: livres[0].id, servico: 'Gel ' + x, observacoes: x, mudanca_saude: x, preferencias: { formato: x, cor: x } });
     const d = JSON.parse(localStorage.getItem('agenda-manicure-demo-v1'));
     const c = d.clientes.find((k) => k.nome.startsWith('Ana "'));
-    return { c: c.id, a: d.agendamentos.find((k) => k.cliente_id === c.id).id };
+    const a = d.agendamentos.find((k) => k.cliente_id === c.id).id;
+    await api.atualizarAgendamento(a, { avaliacao: { unhas: x, cuticulas: x, gerais: x, molde: [x], molde_obs: x } });
+    return { c: c.id, a };
   }, X);
   const limpo = async (pg, onde) => checa(!(await pg.evaluate(() => window.__xss || document.querySelector('img[src="x"]'))), `${onde}: texto aparece como texto`);
   await p.reload();
@@ -26,6 +28,8 @@ const X = '"><img src=x onerror="window.__xss=1">';
     await p.waitForFunction(() => !document.querySelector('#conteudo .carregando-bloco'));
     await pausa(300);
     await limpo(p, 'app #' + h.split('-')[0]);
+    if (h.startsWith('atendimento')) { await clicar(p, '[data-acao="editar-avaliacao"]'); await p.waitForSelector('#f-avaliacao'); await limpo(p, 'folha do atendimento'); await p.keyboard.press('Escape'); await pausa(400); }
+    if (h.startsWith('ficha-')) { await clicar(p, '[data-acao="editar-ficha"]'); await p.waitForSelector('#f-ficha'); await limpo(p, 'folha da ficha'); await p.keyboard.press('Escape'); await pausa(400); }
     if (h === 'aparencia') { await clicar(p, '[data-acao="ver-previa"]'); await pausa(400); await limpo(p, 'prévia'); await p.keyboard.press('Escape'); await pausa(400); }
   }
   const s = await ctx.newPage();
@@ -52,8 +56,16 @@ const X = '"><img src=x onerror="window.__xss=1">';
   await s.waitForSelector('.ficha-guardada');
   await limpo(s, 'site: ficha guardada');
   await clicar(s, '.ficha-guardada [data-acao="cadastro"]');
-  for (let i = 0; i < 2; i++) { await s.waitForSelector('#f-cadastro fieldset.q'); await responderPasso(s); await limpo(s, 'site: ficha'); await clicar(s, '#f-cadastro [type=submit]'); }
-  await clicar(s, '#cd-verdade'); await clicar(s, '#cd-lgpd'); await clicar(s, '#f-cadastro [type=submit]');
+  for (const q of ['doenca', 'roer', 'formato']) {
+    await s.waitForSelector(`#f-cadastro [data-q="${q}"]`);
+    if (q === 'formato') await s.fill('#an-cor', X); else await responderPasso(s);
+    await limpo(s, 'site: ficha');
+    await clicar(s, '#f-cadastro [type=submit]');
+  }
+  await s.waitForSelector('#cd-verdade');
+  await limpo(s, 'site: termo');
+  for (const id of ['verdade', 'cuidados', 'autorizo', 'lgpd']) await clicar(s, '#cd-' + id);
+  await clicar(s, '#f-cadastro [type=submit]');
   await s.waitForSelector('.horario, #f-servico', { timeout: 8000 });
   if (await s.$('#f-servico')) await clicar(s, '#f-servico [type=submit]');
   await s.waitForSelector('.horario'); await clicar(s, '.horario'); await clicar(s, '#f-horario [type=submit]');

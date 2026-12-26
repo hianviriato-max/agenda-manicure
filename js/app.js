@@ -7,7 +7,10 @@ import {
   formatarTelefone, mascaraTelefone, linkWhatsApp, primeiroNome, iniciais, slugify, semAcento, telefoneValido,
   normalizarTelefone, dataBR, sobrepoe, saudacao,
 } from './util.js';
-import { alertas, resumoHTML, formHTML, ligarForm, lerForm, temFicha } from './anamnese.js';
+import {
+  alertas, resumoHTML, formHTML, ligarForm, lerForm, temFicha, juntar, modeloDe, modeloTexto, temAvaliacao,
+  MODELO, AVALIACAO, SERVICOS_FICHA, termos,
+} from './anamnese.js';
 import {
   CORES, LETRAS, ESTILOS, normalizarAparencia, aplicarAparencia, aplicarGuardada, guardada, carregarLetras,
   siteExemploHTML, atributosTema, nomeDe,
@@ -988,6 +991,7 @@ async function vAtendimento(id) {
   const a = await S.api.agendamento(id);
   if (!a) return { titulo: 'Atendimento', html: vazio('Atendimento não encontrado', 'Ele pode ter sido apagado junto com a cliente.') };
   const c = a.cliente || {};
+  const anterior = c.id ? ultimaAvaliacao(await S.api.agendamentosDaCliente(c.id).catch(() => []), a) : null;
   const k = chaveDia(a.inicio, tz());
   const al = alertas(c.anamnese);
   const futuro = new Date(a.inicio) > new Date();
@@ -1040,11 +1044,79 @@ async function vAtendimento(id) {
           <div><dt>Origem</dt><dd>${esc(origem)}</dd></div>
         </dl>
       </section>
+      ${a.status === 'cancelado' ? '' : blocoAtendimento(a, anterior)}
       <div class="acoes-col">
         ${a.status === 'confirmado' && futuro ? linkZap(c.telefone, msg.confirmacao(a), 'Enviar confirmação no WhatsApp', 'btn sec') : ''}
         ${acoes}
       </div>`,
   };
+}
+
+// ---------- ficha do atendimento: muda a cada visita ----------
+/** Último atendimento com anotações das unhas (antes de "atual", se informado). */
+function ultimaAvaliacao(lista, atual = null) {
+  return lista.filter((x) => x.status !== 'cancelado' && temAvaliacao(x.avaliacao) && (!atual || (x.id !== atual.id && x.inicio < atual.inicio)))
+    .sort((x, y) => y.inicio.localeCompare(x.inicio))[0] || null;
+}
+const dataAnotacao = (a) => dataBR(chaveDia(a.inicio, tz()));
+
+function blocoAtendimento(a, anterior) {
+  if (!('avaliacao' in a)) {
+    return `<section class="cartao"><h3>Ficha do atendimento</h3>
+      <p class="aviso">Falta um passo para anotar aqui o modelo e o Molde F1: rodar o arquivo “atualizacao.sql” no Supabase.</p></section>`;
+  }
+  const daCliente = modeloTexto(a.preferencias), daFicha = modeloTexto(a.cliente?.anamnese);
+  const cheia = temAvaliacao(a.avaliacao);
+  return `<section class="cartao" id="ficha-atendimento">
+    <div class="titulo-acao"><h3>Ficha do atendimento</h3>
+      <button type="button" class="btn sec mini" data-acao="editar-avaliacao" data-id="${esc(a.id)}">${icone('editar')}${cheia ? 'Editar' : 'Preencher'}</button></div>
+    <dl class="dados">
+      <div><dt>Modelo das unhas</dt><dd>${esc(daCliente || daFicha || 'Não informado')}${!daCliente && daFicha ? ' <span class="sub">(preferência da ficha)</span>' : ''}</dd></div>
+    </dl>
+    ${cheia ? `<div class="ficha">${resumoHTML(a.avaliacao, AVALIACAO)}</div>` : '<p class="sub">Anote o estado das unhas, as cutículas e o tamanho do Molde F1.</p>'}
+    ${anterior?.avaliacao.molde?.length ? `<p class="ultimo-molde">${icone('nota')}<span>Molde F1 em ${esc(dataAnotacao(anterior))}: <strong>${esc(anterior.avaliacao.molde.join(', '))}</strong></span></p>` : ''}
+  </section>`;
+}
+
+async function folhaAvaliacao(id) {
+  const a = await S.api.agendamento(id);
+  if (!a) return;
+  const anterior = ultimaAvaliacao(await S.api.agendamentosDaCliente(a.cliente_id).catch(() => []), a);
+  const v = { ...a.avaliacao };
+  // o tamanho do molde costuma se repetir: já vem com o do último atendimento
+  const repetiu = !temAvaliacao(a.avaliacao) && !!anterior?.avaliacao.molde?.length;
+  if (repetiu) { v.molde = anterior.avaliacao.molde; v.molde_obs = anterior.avaliacao.molde_obs; }
+  const modelo = Object.keys(modeloDe(a.preferencias)).length ? a.preferencias : a.cliente?.anamnese;
+  const f = abrirFolha({
+    titulo: 'Ficha do atendimento',
+    classe: 'larga',
+    corpo: `<form id="f-avaliacao" class="form ficha-form" novalidate>
+      <p class="sub">${esc(a.cliente?.nome || 'Cliente')} · ${esc(diaLongo(chaveDia(a.inicio, tz())))}. Só você vê estas anotações.</p>
+      ${formHTML(modeloDe(modelo), { secoes: [MODELO], prefixo: 'av-' })}
+      ${formHTML(v, { secoes: AVALIACAO.slice(0, 1), prefixo: 'av-' })}
+      ${repetiu ? `<p class="aviso">O Molde F1 já vem com os tamanhos de ${esc(dataAnotacao(anterior))}. Ajuste se mudou.</p>` : ''}
+      ${formHTML(v, { secoes: AVALIACAO.slice(1), prefixo: 'av-' })}
+      <p class="erro-form" hidden></p>
+    </form>`,
+    rodape: `<button type="submit" class="btn largo" form="f-avaliacao">Salvar</button>`,
+  });
+  const form = f.el.querySelector('form');
+  ligarForm(form, 'av-');
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    erroForm(form, '');
+    comCarregando(f.el.querySelector('[type=submit]'), async () => {
+      try {
+        await S.api.atualizarAgendamento(id, {
+          preferencias: lerForm(form, { secoes: [MODELO], prefixo: 'av-' }).respostas,
+          avaliacao: lerForm(form, { secoes: AVALIACAO, prefixo: 'av-' }).respostas,
+        });
+        f.fechar();
+        toast('Ficha do atendimento salva.');
+        renderView({ silencioso: true });
+      } catch (err) { erroForm(form, mensagemErro(err)); }
+    });
+  });
 }
 
 async function mudarStatus(id, status, botao) {
@@ -1144,12 +1216,28 @@ function blocoAlertas(c) {
 }
 
 function blocoFicha(c) {
+  const r = c.anamnese || {};
   const quem = c.consentimento_em ? `Preenchida pela cliente em ${dataBR(chaveDia(c.consentimento_em, tz()))}, com autorização de uso dos dados.` : c.origem === 'app' ? 'Cadastrada por você.' : '';
+  const dados = [['Profissão', r.profissao], ['Endereço', r.endereco]].filter(([, v]) => v);
   return `<section class="cartao">
     <div class="titulo-acao"><h3>Ficha de anamnese</h3>
       <button type="button" class="btn sec mini" data-acao="editar-ficha" data-id="${esc(c.id)}">${icone('editar')}${temFicha(c.anamnese) ? 'Editar' : 'Preencher'}</button></div>
     ${quem ? `<p class="sub">${quem}</p>` : ''}
-    <div class="ficha">${resumoHTML(c.anamnese)}</div>
+    ${dados.length ? `<dl class="dados">${dados.map(([t, v]) => `<div><dt>${t}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
+    <div class="ficha">${resumoHTML(r)}</div>
+    ${r.termo && c.consentimento_em ? `<details class="termo"><summary>${icone('check')}Termo aceito por ${esc(c.nome)} em ${dataBR(chaveDia(c.consentimento_em, tz()))}, às ${horaTexto(c.consentimento_em, tz())}</summary>
+      <ul>${termos(S.perfil.nome).map((t) => `<li>${esc(t.texto)}</li>`).join('')}</ul></details>` : ''}
+  </section>`;
+}
+
+/** Unhas da cliente: última anotação feita num atendimento. */
+function blocoUnhas(hist) {
+  const u = ultimaAvaliacao(hist);
+  if (!u) return '';
+  return `<section class="cartao" id="unhas-cliente">
+    <div class="titulo-acao"><h3>Unhas e Molde F1</h3><a class="btn sec mini" href="#atendimento-${esc(u.id)}">Ver atendimento</a></div>
+    <p class="sub">Anotado em ${esc(dataAnotacao(u))}${modeloTexto(u.preferencias) ? `. Modelo: ${esc(modeloTexto(u.preferencias))}` : ''}</p>
+    <div class="ficha">${resumoHTML(u.avaliacao, AVALIACAO)}</div>
   </section>`;
 }
 
@@ -1222,7 +1310,7 @@ async function vCliente(id) {
   const anos = idade(c.nascimento);
   const linhaHist = (a) => `<a class="hist-item" href="#atendimento-${esc(a.id)}">
       <span><strong>${esc(diaCurto(chaveDia(a.inicio, tz())))}</strong> ${horaTexto(a.inicio, tz())}</span>
-      <span class="sub">${esc(a.servico || '')}</span>${pillStatus(a.status)}</a>`;
+      <span class="sub">${esc([a.servico, modeloTexto(a.preferencias)].filter(Boolean).join(' · '))}</span>${pillStatus(a.status)}</a>`;
   return {
     titulo: primeiroNome(c.nome) || 'Cliente',
     html: `
@@ -1252,6 +1340,8 @@ async function vCliente(id) {
         <textarea id="obs-cliente" rows="3" maxlength="2000" aria-label="Anotações sobre a cliente">${esc(c.observacoes || '')}</textarea>
         <button type="button" class="btn sec mini" data-acao="salvar-obs" data-id="${esc(c.id)}" id="btn-obs" disabled>Salvar anotação</button>
       </section>
+
+      ${blocoUnhas(hist)}
 
       ${blocoFicha(c)}
 
@@ -1287,7 +1377,11 @@ function folhaCliente(c = null) {
         <label class="campo"><span>E-mail</span><input id="cl-email" type="email" maxlength="160" value="${esc(c?.email || '')}"></label>
         <label class="campo"><span>Instagram</span><input id="cl-insta" maxlength="60" value="${esc(c?.instagram || '')}" placeholder="@"></label>
       </div>
-      ${campoComoConheceu(c?.como_conheceu)}
+      <label class="campo"><span>Endereço</span><input id="cl-end" maxlength="200" value="${esc(c?.anamnese?.endereco || '')}"></label>
+      <div class="duas">
+        <label class="campo"><span>Profissão</span><input id="cl-prof" maxlength="80" value="${esc(c?.anamnese?.profissao || '')}"></label>
+        ${campoComoConheceu(c?.como_conheceu)}
+      </div>
       <p class="erro-form" hidden></p>
     </form>`,
     rodape: `<button type="submit" class="btn largo" form="f-cliente">Salvar</button>`,
@@ -1305,6 +1399,7 @@ function folhaCliente(c = null) {
         const salvo = await S.api.salvarCliente({
           ...(c || {}), id: c?.id, nome: v('cl-nome'), telefone: v('cl-tel'), nascimento: v('cl-nasc') || null,
           email: v('cl-email'), instagram: v('cl-insta'), como_conheceu: v('cl-como'),
+          anamnese: { ...(c?.anamnese || {}), profissao: v('cl-prof'), endereco: v('cl-end') },
         });
         S.clientes = null;
         f.fechar();
@@ -1334,7 +1429,7 @@ async function folhaFicha(id) {
     comCarregando(f.el.querySelector('[type=submit]'), async () => {
       const { respostas } = lerForm(form, { prefixo: 'fa-' });
       try {
-        await S.api.salvarCliente({ ...c, anamnese: respostas });
+        await S.api.salvarCliente({ ...c, anamnese: juntar(c.anamnese, respostas) });
         f.fechar();
         toast('Ficha salva.');
         renderView({ silencioso: true });
@@ -1448,7 +1543,7 @@ function vAparencia() {
         <p>São 6 layouts prontos. Sua escolha vale para o link que suas clientes abrem.</p>
         <p class="sub">As cores e as letras também mudam no seu app.</p>
       </div>
-      ${temAparencia() ? '' : '<p class="aviso">Falta um passo para o estilo aparecer no link das clientes: rodar o arquivo “atualizacao-aparencia.sql” no Supabase. Até lá, a escolha vale só neste celular.</p>'}
+      ${temAparencia() ? '' : '<p class="aviso">Falta um passo para o estilo aparecer no link das clientes: rodar o arquivo “atualizacao.sql” no Supabase. Até lá, a escolha vale só neste celular.</p>'}
       <div class="grade-estilos" role="radiogroup" aria-label="Layout">
         ${ESTILOS.map((e) => {
           const a = ap.estilo === e.id ? ap : { estilo: e.id, cores: e.cores, letras: e.letras };
@@ -1633,6 +1728,7 @@ async function vAjustes() {
           <p class="sub">A cliente escolhe um deles ao agendar.</p>
           <div class="chips-edit" id="aj-servicos">${(p.servicos || []).map((s) => `<span class="chip-x" data-serv="${esc(s)}">${esc(s)}<button type="button" data-acao="rm-servico" aria-label="Remover ${esc(s)}">${icone('x')}</button></span>`).join('')}</div>
           <div class="linha-add"><input id="aj-novo-serv" maxlength="60" placeholder="Novo serviço" aria-label="Novo serviço"><button type="button" class="btn sec" data-acao="add-servico">${icone('mais')}Adicionar</button></div>
+          ${sugestoesHTML(p.servicos)}
         </section>
         <p class="erro-form" hidden></p>
         <button type="submit" class="btn largo">Salvar ajustes</button>
@@ -1661,6 +1757,19 @@ async function vAjustes() {
       });
     },
   };
+}
+
+/** Procedimentos da ficha que ainda não estão na lista de serviços. */
+function sugestoesHTML(servicos = []) {
+  const tem = new Set(servicos.map((s) => s.toLowerCase()));
+  const faltam = SERVICOS_FICHA.filter((s) => !tem.has(s.toLowerCase()));
+  return faltam.length ? `<div class="sugestoes" id="aj-sugestoes"><p class="sub">Da sua ficha de anamnese. Toque para adicionar:</p>
+    <div class="pills">${faltam.map((s) => `<button type="button" class="chip-mais" data-acao="sugerir-servico" data-nome="${esc(s)}">${icone('mais')}${esc(s)}</button>`).join('')}</div></div>` : '';
+}
+function incluirServico(nome) {
+  const box = $('#aj-servicos');
+  if ($$('[data-serv]', box).some((s) => s.dataset.serv.toLowerCase() === nome.toLowerCase())) return;
+  box.insertAdjacentHTML('beforeend', `<span class="chip-x" data-serv="${esc(nome)}">${esc(nome)}<button type="button" data-acao="rm-servico" aria-label="Remover ${esc(nome)}">${icone('x')}</button></span>`);
 }
 
 async function salvarAjustes(form) {
@@ -1741,6 +1850,7 @@ document.addEventListener('click', async (e) => {
     case 'nova-cliente': return folhaCliente();
     case 'editar-cliente': { const c = await S.api.cliente(id); if (c) folhaCliente(c); return; }
     case 'editar-ficha': return folhaFicha(id);
+    case 'editar-avaliacao': return folhaAvaliacao(id);
     case 'excluir-cliente': return excluirCliente(id);
     case 'agendar-cliente': { const c = await S.api.cliente(id); if (c) folhaAgendar({ cliente: c }); return; }
     case 'salvar-obs': {
@@ -1788,10 +1898,15 @@ document.addEventListener('click', async (e) => {
     case 'add-servico': {
       const inp = $('#aj-novo-serv'), nome = inp.value.trim();
       if (!nome) return;
-      const box = $('#aj-servicos');
-      if ($$('[data-serv]', box).some((s) => s.dataset.serv.toLowerCase() === nome.toLowerCase())) { inp.value = ''; return; }
-      box.insertAdjacentHTML('beforeend', `<span class="chip-x" data-serv="${esc(nome)}">${esc(nome)}<button type="button" data-acao="rm-servico" aria-label="Remover ${esc(nome)}">${icone('x')}</button></span>`);
+      incluirServico(nome);
       inp.value = ''; inp.focus();
+      return;
+    }
+    case 'sugerir-servico': {
+      incluirServico(el.dataset.nome);
+      const caixa = el.closest('.sugestoes');
+      el.remove();
+      if (!caixa.querySelector('button')) caixa.remove();
       return;
     }
     case 'rm-servico': el.closest('[data-serv]')?.remove(); return;

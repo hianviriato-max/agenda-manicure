@@ -90,6 +90,13 @@ const ok = (c, nome, extra) => { if (c) { passou++; console.log('  ✔', nome); 
   const ca = JSON.parse(p.corpo);
   ok(ca.p_horario_id === 'h1' && ca.p_token === 'tok' && ca.p_servico === 'Gel' && ca.p_observacoes === '' && ca.p_mudanca_saude === '', 'pub_agendar recebe todos os parâmetros nomeados', ca);
 
+  // banco ainda sem o atualizacao.sql: a função não conhece p_preferencias → tenta sem ela e o modelo vai no recado
+  const antesFalha = pedidos.length;
+  proxima = (route) => route.fulfill({ status: 404, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ code: 'PGRST202', message: 'Could not find the function public.pub_agendar', details: null, hint: null }) });
+  r = await chamar("api.agendar('studio-ana', 'tok', { horario_id: 'h1', servico: 'Gel', observacoes: 'oi', preferencias: { formato: 'Oval', cor: 'Nude' } })");
+  const doisPedidos = pedidos.slice(antesFalha).filter((x) => x.caminho.endsWith('/pub_agendar')).map((x) => JSON.parse(x.corpo));
+  ok(doisPedidos.length === 2 && doisPedidos[0].p_preferencias.formato === 'Oval' && !('p_preferencias' in doisPedidos[1]) && doisPedidos[1].p_observacoes.includes('oi') && doisPedidos[1].p_observacoes.includes('Modelo das unhas: Oval · Nude'), 'banco antigo: agenda mesmo assim, com o modelo no recado', doisPedidos);
+
   proxima = (route) => route.abort('internetdisconnected');
   r = await chamar("api.perfilPublico('studio-ana')");
   ok(!r.ok && /fetch|network/i.test(r.codigo || ''), 'sem internet → código com "fetch" (mensagemErro mostra "Sem conexão")', r);

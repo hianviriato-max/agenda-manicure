@@ -24,14 +24,13 @@ async function preencherDados(p, { nome = 'Ana Paula Teste', tel = '11987654321'
   await clicar(p, '#f-cadastro [type=submit]');
 }
 async function preencherFicha(p) {
-  for (let i = 0; i < 2; i++) {
-    await p.waitForSelector('#f-cadastro fieldset.q');
-    await responderPasso(p);
+  for (const q of ['doenca', 'roer', 'formato']) {
+    await p.waitForSelector(`#f-cadastro [data-q="${q}"]`);
+    if (q !== 'formato') await responderPasso(p);
     await clicar(p, '#f-cadastro [type=submit]');
   }
   await p.waitForSelector('#cd-verdade');
-  await clicar(p, '#cd-verdade');
-  await clicar(p, '#cd-lgpd');
+  for (const id of ['verdade', 'cuidados', 'autorizo', 'lgpd']) await clicar(p, '#cd-' + id);
   await clicar(p, '#f-cadastro [type=submit]');
 }
 
@@ -114,36 +113,36 @@ async function preencherFicha(p) {
   await clicar(p, '#f-cadastro [type=submit]');
   checa(await erro(p, '#f-cadastro', 'Confira o e-mail'), 'e-mail inválido');
   await p.fill('#cd-email', 'ana@exemplo.com');
+  await p.fill('#cd-prof', 'Professora');
+  await p.fill('#cd-end', 'Rua A, 10');
   await clicar(p, '#f-cadastro [type=submit]');
 
   // ---------- ficha de cuidado ----------
   await p.waitForSelector('[data-q="diabetes"]');
   checa((await texto(p, '#corpo h2')) === 'Sua ficha de cuidado' && (await texto(p, '#corpo')).includes('Responda com calma. Essas informações ajudam a cuidar bem de você.'), 'ficha: título e texto de apoio');
-  checa((await texto(p, '.prog-txt')).includes('Parte 1 de 3'), 'ficha: parte 1 de 3');
+  checa((await texto(p, '.prog-txt')).includes('Parte 1 de 4'), 'ficha: parte 1 de 4');
   await clicar(p, '#f-cadastro [type=submit]');
-  checa(/Faltam \d+ perguntas/.test(await texto(p, '.erro-form')), 'exige respostas obrigatórias');
-  checa((await p.$$('.q.falta')).length >= 8, 'marca perguntas sem resposta');
+  checa((await texto(p, '.erro-form')).includes('Faltam 9 perguntas'), 'exige as 9 respostas de saúde');
+  checa((await p.$$('.q.falta')).length === 9, 'marca perguntas sem resposta');
   checa(await p.$eval('[data-det="alergia"]', (d) => d.hidden), 'detalhe da alergia escondido antes do Sim');
   await clicar(p, 'label[for="an-alergia-0"]');
   checa(await p.$eval('[data-det="alergia"]', (d) => !d.hidden), 'detalhe aparece ao responder Sim');
   await p.fill('#an-alergia_det', 'Esmalte com formol');
   checa(await p.$eval('[data-q="alergia"]', (q) => !q.classList.contains('falta')), 'tira a marca de falta ao responder');
-  await clicar(p, '#an-condicoes-0 + label');
   await responderPasso(p);
   await clicar(p, '#f-cadastro [type=submit]');
-  await p.waitForSelector('[data-q="micose"]');
-  checa((await texto(p, '.prog-txt')).includes('Parte 2 de 3'), 'ficha: parte 2 de 3');
+  await p.waitForSelector('[data-q="roer"]');
+  checa((await texto(p, '.prog-txt')).includes('Parte 2 de 4') && (await texto(p, '.secao-ficha h3')) === 'Hábitos', 'ficha: parte 2 de 4, hábitos');
 
   // voltar mantém respostas
   await clicar(p, '[data-acao="passo-voltar"]');
   await p.waitForSelector('[data-q="diabetes"]');
   checa(await p.$eval('#an-alergia-0', (i) => i.checked), 'voltar mantém o Sim da alergia');
   checa((await p.inputValue('#an-alergia_det')) === 'Esmalte com formol', 'voltar mantém o detalhe');
-  checa(await p.$eval('#an-condicoes-0', (i) => i.checked), 'voltar mantém a condição marcada');
   checa(await p.$eval('[data-det="alergia"]', (d) => !d.hidden), 'detalhe continua visível ao voltar');
   await clicar(p, '[data-acao="passo-voltar"]');
   await p.waitForSelector('#cd-nome');
-  checa((await p.inputValue('#cd-nome')) === 'Ana Paula Teste' && (await p.inputValue('#cd-nasc')) === '15/04/1990' && (await p.inputValue('#cd-email')) === 'ana@exemplo.com', 'voltar mantém os dados');
+  checa((await p.inputValue('#cd-nome')) === 'Ana Paula Teste' && (await p.inputValue('#cd-nasc')) === '15/04/1990' && (await p.inputValue('#cd-email')) === 'ana@exemplo.com' && (await p.inputValue('#cd-prof')) === 'Professora' && (await p.inputValue('#cd-end')) === 'Rua A, 10', 'voltar mantém os dados');
   await clicar(p, '#f-cadastro [type=submit]');
   await p.waitForSelector('[data-q="diabetes"]');
 
@@ -162,16 +161,29 @@ async function preencherFicha(p) {
   await q.waitForSelector('[data-q="diabetes"]');
   checa((await q.inputValue('#an-alergia_det')) === 'Esmalte com formol', 'continua de onde parou');
   await clicar(q, '#f-cadastro [type=submit]');
-  await q.waitForSelector('[data-q="micose"]');
+  await q.waitForSelector('[data-q="roer"]');
+  await clicar(q, 'label[for="an-gel-0"]');
+  await q.fill('#an-gel_det', '1 ano');
   await responderPasso(q);
   await clicar(q, '#f-cadastro [type=submit]');
+  await q.waitForSelector('[data-q="formato"]');
+  checa((await q.$$('.pills.desenhos .unha')).length === 6, 'preferências: 6 formatos com desenho');
+  await q.click('label[for="an-formato-0"]');
+  await q.click('label[for="an-formato-0"]');
+  checa(!(await q.$('[name="an-formato"]:checked')), 'tocar de novo desmarca a opção');
+  await q.click('label[for="an-formato-2"]');
+  await q.click('label[for="an-comprimento-1"]');
+  await q.fill('#an-cor', 'Nude rosado');
+  await clicar(q, '#f-cadastro [type=submit]');
   await q.waitForSelector('#cd-verdade');
+  checa((await texto(q, '.secao-ficha h3')) === 'Termo de ciência e autorização' && (await q.$$('[name=termo]')).length === 4 && !(await q.$('[name=termo]:checked')), 'termo com 4 itens, nenhum já marcado');
+  checa((await texto(q, '.assinatura')).includes('Ana Paula Teste'), 'assinatura com o nome dela');
   checa((await texto(q, '#f-cadastro [type=submit]')) === 'Enviar ficha', 'última parte: botão "Enviar ficha"');
   await clicar(q, '#f-cadastro [type=submit]');
-  checa(await erro(q, '#f-cadastro', 'confirmações'), 'exige os dois consentimentos');
-  await clicar(q, '#cd-verdade');
+  checa(await erro(q, '#f-cadastro', 'marque todos os itens'), 'exige o termo');
+  for (const id of ['verdade', 'cuidados', 'autorizo']) await clicar(q, '#cd-' + id);
   await clicar(q, '#f-cadastro [type=submit]');
-  checa(await erro(q, '#f-cadastro', 'confirmações'), 'exige o consentimento LGPD também');
+  checa(await erro(q, '#f-cadastro', 'marque todos os itens'), 'exige o consentimento LGPD também');
   await clicar(q, '#cd-lgpd');
   await clicar(q, '#f-cadastro [type=submit]');
   await esperarTexto(q, '.toasts', 'Ficha enviada. Obrigada!');
@@ -185,6 +197,13 @@ async function preencherFicha(p) {
   checa(!(await q.$('[name=cf-mudou]')), 'recém-cadastrada não vê a pergunta "mudou a saúde"');
   checa((await texto(q, '#f-confirmar')).includes('Ana Paula Teste') && (await texto(q, '#f-confirmar [type=submit]')) === 'Confirmar agendamento', 'confirmação com o nome dela');
   await q.fill('#cf-obs', 'Quero francesinha');
+  const guardada = await q.evaluate(() => JSON.parse(localStorage.getItem('agenda-manicure-demo-v1')).clientes.find((c) => c.nome === 'Ana Paula Teste').anamnese);
+  checa(guardada.alergia_det === 'Esmalte com formol' && guardada.gel_det === '1 ano' && guardada.profissao === 'Professora' && guardada.endereco === 'Rua A, 10' && guardada.termo === '1' && guardada.formato === 'Amêndoa', 'a ficha inteira chega na manicure');
+  // modelo das unhas: vem da ficha e pode mudar só neste horário
+  checa((await texto(q, '#modelo-texto')) === 'Amêndoa · Médio · Nude rosado' && !(await q.isVisible('#modelo-campos')), 'modelo já vem com a preferência da ficha');
+  await q.click('[data-acao="mudar-modelo"]');
+  await q.click('label[for="md-formato-3"]');
+  checa((await texto(q, '#modelo-texto')) === 'Bailarina · Médio · Nude rosado', 'mudar o modelo atualiza o resumo');
   // alguém reserva esse horário no mesmo instante → volta para o passo 2
   await q.evaluate(() => {
     const k = 'agenda-manicure-demo-v1', db = JSON.parse(localStorage.getItem(k));
@@ -205,11 +224,16 @@ async function preencherFicha(p) {
   await esperarTexto(q, '.toasts', 'Esse horário acabou de ser reservado. Escolha outro, por favor.');
   await q.waitForSelector('.grade-horarios .horario');
   checa(!(await q.$('.horario.sel')), 'horário ocupado: avisa e volta para escolher outro');
+  const continuaModelo = async () => (await texto(q, '#modelo-texto')) === 'Bailarina · Médio · Nude rosado';
   await clicar(q, '.grade-horarios .horario');
   await clicar(q, '#f-horario [type=submit]');
   await q.waitForSelector('#f-confirmar');
+  checa(await continuaModelo(), 'o modelo escolhido continua depois de trocar a hora');
   await clicar(q, '#f-confirmar [type=submit]');
   await q.waitForSelector('.sucesso', { timeout: 6000 });
+  const banco = await q.evaluate(() => JSON.parse(localStorage.getItem('agenda-manicure-demo-v1')));
+  const cli = banco.clientes.find((c) => c.nome === 'Ana Paula Teste');
+  checa(banco.agendamentos.find((a) => a.cliente_id === cli.id).preferencias.formato === 'Bailarina' && cli.anamnese.formato === 'Amêndoa', 'o modelo vale só para este horário; a ficha não muda');
   const fim = await texto(q, '.sucesso');
   checa(fim.includes('Horário agendado!') && /Te esperamos (no|na) .+, às \d\d:\d\d\. 🤍/.test(fim), 'mensagem final: ' + fim.split('\n').slice(0, 3).join(' '));
   const gcal = await q.$eval('.sucesso a[href*="calendar.google.com"]', (a) => a.href);

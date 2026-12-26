@@ -218,6 +218,29 @@ async function main() {
   const saude = await manicure(A, async (q) => (await q('select mudanca_saude, origem from public.agendamentos where horario_id = $1', [h.a5h.id])).rows[0]);
   ok(saude.mudanca_saude === 'Estou grávida agora' && saude.origem === 'site', 'mudança de saúde informada fica no atendimento');
 
+  // modelo das unhas: um por horário; o último escolhido volta como sugestão
+  const modeloDe = (id) => manicure(A, async (q) => (await q('select preferencias, avaliacao from public.agendamentos where horario_id = $1 and status <> $2', [id, 'cancelado'])).rows[0]);
+  ok(JSON.stringify((await modeloDe(h.a2d.id)).preferencias) === '{}', 'sem modelo informado → {}');
+  const tkM = (await anon((q) => rpc(q, 'pub_cadastrar', ['studio-a', dados({ nome: 'Modelo Cliente', telefone: '11955550404' }), { formato: 'Oval', comprimento: 'Curto', cor: 'Nude', diabetes: 'Sim' }]))).token;
+  const sm1 = await anon((q) => rpc(q, 'pub_sessao', ['studio-a', tkM]));
+  ok(sm1.preferencias.formato === 'Oval' && sm1.preferencias.cor === 'Nude' && !('diabetes' in sm1.preferencias), 'pub_sessao sugere o modelo da ficha, sem respostas de saúde', sm1.preferencias);
+  const agM = await anon((q) => rpc(q, 'pub_agendar', ['studio-a', tkM, h.a3d.id, 'Molde F1', '', '', JSON.stringify({ formato: 'Stiletto', cor: 'c'.repeat(5000), avaliacao: 'x', intruso: 'x', comprimento: { a: 1 } })]));
+  const pm = (await modeloDe(h.a3d.id)).preferencias;
+  ok(pm.formato === 'Stiletto' && pm.cor.length <= 200 && Object.keys(pm).every((k) => ['formato', 'comprimento', 'cor'].includes(k)) && typeof (pm.comprimento ?? '') === 'string', 'pub_agendar guarda só formato, comprimento e cor, com limite de tamanho', { ...pm, cor: pm.cor?.length });
+  for (const ruim of ['[1,2]', '"texto"', 'null', '5']) {
+    const r = await anon(async (q) => { await q('savepoint s'); await rpc(q, 'pub_cancelar', ['studio-a', tkM, agM.id]).catch(() => {}); const x = await rpc(q, 'pub_agendar', ['studio-a', tkM, h.a3d.id, '', '', '', ruim]).then((v) => !!v.id, (e) => e.message); await q('rollback to s'); return x; });
+    ok(r === true, `modelo inválido (${ruim}) não impede a reserva`, r);
+  }
+  await manicure(A, (q) => q(`update public.agendamentos set avaliacao = '{"unhas":"SEGREDO-DA-MANICURE","molde":["3"]}' where id = $1`, [agM.id]));
+  const sm2 = await anon((q) => rpc(q, 'pub_sessao', ['studio-a', tkM]));
+  ok(sm2.preferencias.formato === 'Stiletto', 'pub_sessao passa a sugerir o último modelo escolhido');
+  ok(!JSON.stringify(sm2).includes('SEGREDO') && !JSON.stringify(sm2).includes('avaliacao'), 'a anotação da manicure nunca vai para o site');
+  ok((await manicure(B, async (q) => (await q('update public.agendamentos set avaliacao = $2 where id = $1', [agM.id, '{}'])).rowCount)) === 0, 'outra manicure não altera a anotação');
+  await erro(() => manicure(A, (q) => q('update public.agendamentos set avaliacao = $2 where id = $1', [agM.id, JSON.stringify({ unhas: 'x'.repeat(9000) })])), 'violates check', 'anotação grande demais é recusada pelo banco');
+  await erro(() => manicure(A, (q) => q('update public.agendamentos set preferencias = $2 where id = $1', [agM.id, '[]'])), 'violates check', 'modelo precisa ser um objeto');
+  await db.query('delete from public.agendamentos where id = $1', [agM.id]);
+  await db.query("delete from public.clientes where nome = 'Modelo Cliente'");
+
   // confirmação manual (Studio B) e fuso de Manaus
   const tkB = cadB.token;
   const agB = await anon((q) => rpc(q, 'pub_agendar', ['studio-b', tkB, h.b1.id, '', '', '']));

@@ -2,6 +2,7 @@
 // Tem exatamente as mesmas funções, formatos e códigos de erro do api-demo.js.
 // As regras de segurança e de negócio ficam no banco (supabase/schema.sql).
 import { normalizarTelefone, telefoneValido, lerData, hojeChave, FUSO_PADRAO } from './util.js';
+import { modeloDe, modeloTexto } from './anamnese.js';
 
 const SEL_AG = '*, cliente:clientes(id,nome,telefone,anamnese,nascimento)';
 const CAMPOS_DATA = new Set(['inicio', 'fim', 'criado_em', 'consentimento_em', 'push_enviado_em', 'atualizado_em']);
@@ -170,11 +171,22 @@ export async function criarApiSupabase(cfg) {
       return (await rpc('pub_sessao', { p_slug: String(slug || ''), p_token: token })) || null;
     },
 
-    async agendar(slug, token, { horario_id, servico, observacoes, mudanca_saude }) {
-      return rpc('pub_agendar', {
+    async agendar(slug, token, { horario_id, servico, observacoes, mudanca_saude, preferencias }) {
+      const mapa = { '22P02': 'HORARIO_INDISPONIVEL' };
+      const args = {
         p_slug: String(slug || ''), p_token: token || '', p_horario_id: horario_id,
         p_servico: servico || '', p_observacoes: observacoes || '', p_mudanca_saude: mudanca_saude || '',
-      }, { '22P02': 'HORARIO_INDISPONIVEL' });
+      };
+      const modelo = modeloDe(preferencias);
+      if (!Object.keys(modelo).length) return rpc('pub_agendar', args, mapa);
+      try {
+        return await rpc('pub_agendar', { ...args, p_preferencias: modelo }, mapa);
+      } catch (e) {
+        if (e.detalhe?.code !== 'PGRST202') throw e;
+        // banco ainda sem o supabase/atualizacao.sql: o modelo das unhas vai junto no recado
+        const recado = [`Modelo das unhas: ${modeloTexto(modelo)}`, args.p_observacoes].filter(Boolean).join('\n');
+        return rpc('pub_agendar', { ...args, p_observacoes: recado.slice(0, 500) }, mapa);
+      }
     },
 
     async cancelarPelaCliente(slug, token, agendamentoId) {
@@ -328,7 +340,7 @@ export async function criarApiSupabase(cfg) {
     },
     async atualizarAgendamento(id, campos) {
       const c = {};
-      for (const k of ['status', 'servico', 'observacoes', 'cancelado_por']) if (k in campos) c[k] = campos[k];
+      for (const k of ['status', 'servico', 'observacoes', 'cancelado_por', 'preferencias', 'avaliacao']) if (k in campos) c[k] = campos[k];
       if (c.status === 'cancelado' && !c.cancelado_por) c.cancelado_por = 'profissional';
       if (c.status && c.status !== 'cancelado') c.cancelado_por = null;
       const { data, error } = await sb.from('agendamentos').update(c).eq('id', id).select(SEL_AG).maybeSingle();

@@ -31,6 +31,13 @@ async function abrir({ viewport = { width: 1280, height: 900 }, timezoneId, agor
 /** Clique via DOM (evita problemas de "fora da viewport" dentro de iframes). */
 async function clicar(alvo, seletor) {
   await alvo.waitForSelector(seletor, { state: 'attached', timeout: 8000 });
+  // clique por código passa até em botão que o dedo não alcança: confere antes se ele aceita toque
+  const ruim = await alvo.$eval(seletor, (el) => {
+    if (!el.matches('button, a')) return '';
+    const r = el.getBoundingClientRect(), pe = getComputedStyle(el).pointerEvents;
+    return pe === 'none' || (r.width && (r.width < 32 || r.height < 16)) ? `${Math.round(r.width)}x${Math.round(r.height)}, pointer-events ${pe}` : '';
+  });
+  if (ruim) checa(false, `botão sem área de toque: ${seletor} (${ruim})`);
   await alvo.$eval(seletor, (el) => el.click());
 }
 
