@@ -72,7 +72,7 @@ export function mensagemErro(e) {
   const c = e?.codigo || e?.message || '';
   const M = {
     PROFISSIONAL_NAO_ENCONTRADA: 'Não encontramos esta agenda. Confira o link com a sua manicure.',
-    HORARIO_INDISPONIVEL: 'Esse horário acabou de ser ocupado. Escolha outro, por favor.',
+    HORARIO_INDISPONIVEL: 'Esse horário acabou de ser reservado. Escolha outro, por favor.',
     JA_CADASTRADA: 'Este telefone já tem cadastro. Entre com seu telefone e data de nascimento.',
     NAO_ENCONTRADA: 'Não achamos cadastro com este telefone. Faça seu cadastro, é rapidinho.',
     DADOS_NAO_CONFEREM: 'A data de nascimento não confere com o cadastro deste telefone.',
@@ -83,7 +83,7 @@ export function mensagemErro(e) {
     PRAZO_ENCERRADO: 'O prazo para cancelar pelo site acabou. Fale com a manicure pelo WhatsApp.',
     NAO_ENCONTRADO: 'Não encontramos este agendamento.',
     NOME_INVALIDO: 'Digite o nome completo.',
-    TELEFONE_INVALIDO: 'Digite um telefone com DDD, ex.: (11) 98765-4321.',
+    TELEFONE_INVALIDO: 'Confira o telefone, com DDD.',
     NASCIMENTO_INVALIDO: 'Digite uma data de nascimento válida.',
     CONSENTIMENTO_OBRIGATORIO: 'É preciso aceitar o uso dos dados para o atendimento.',
     TELEFONE_DUPLICADO: 'Já existe uma cliente com este telefone.',
@@ -96,7 +96,7 @@ export function mensagemErro(e) {
     'Invalid login credentials': 'E-mail ou senha incorretos.',
     'Email not confirmed': 'Confirme seu e-mail pelo link que enviamos antes de entrar.',
     'User already registered': 'Já existe uma conta com este e-mail.',
-    'Failed to fetch': 'Sem conexão com a internet. Tente de novo.',
+    'Failed to fetch': 'Sem conexão. Verifique a internet e tente de novo.',
   };
   if (M[c]) return M[c];
   // limite do login do Supabase: "For security purposes, you can only request this after 42 seconds."
@@ -104,6 +104,6 @@ export function mensagemErro(e) {
   if (espera) return `Por segurança, espere ${espera[1]} segundo${espera[1] === '1' ? '' : 's'} e tente de novo.`;
   if (/password/i.test(c) && /characters/i.test(c)) return 'A senha precisa ter pelo menos 6 caracteres.';
   if (/rate limit/i.test(c)) return 'Muitas tentativas seguidas. Aguarde alguns minutos.';
-  if (/network|fetch/i.test(c)) return 'Sem conexão com a internet. Tente de novo.';
-  return 'Algo deu errado. Tente de novo em instantes.';
+  if (/network|fetch/i.test(c)) return 'Sem conexão. Verifique a internet e tente de novo.';
+  return 'Algo não saiu como esperado. Tente novamente em instantes.';
 }

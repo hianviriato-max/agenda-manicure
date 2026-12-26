@@ -5,7 +5,7 @@ import { normalizarTelefone, telefoneValido, lerData, hojeChave, FUSO_PADRAO } f
 
 const SEL_AG = '*, cliente:clientes(id,nome,telefone,anamnese,nascimento)';
 const CAMPOS_DATA = new Set(['inicio', 'fim', 'criado_em', 'consentimento_em', 'push_enviado_em', 'atualizado_em']);
-const PERFIL_CAMPOS = ['nome', 'slug', 'whatsapp', 'endereco', 'bio', 'duracao_padrao', 'servicos', 'confirmacao_automatica', 'antecedencia_min_horas', 'cancelamento_min_horas', 'fuso'];
+const PERFIL_CAMPOS = ['nome', 'slug', 'whatsapp', 'endereco', 'bio', 'duracao_padrao', 'servicos', 'confirmacao_automatica', 'antecedencia_min_horas', 'cancelamento_min_horas', 'fuso', 'apelido', 'aparencia'];
 
 // Erros do login (GoTrue) → as mesmas frases que mensagemErro() já entende
 const ERROS_AUTH = {

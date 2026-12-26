@@ -4,13 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Agenda da Manicure</title>
-  <meta name="claude:search" content="Demonstração interativa de um app de agenda para manicures ligado a um site de agendamento: dois celulares lado a lado, o app da manicure e o site da cliente, com cadastro, ficha de anamnese, escolha de horário e aviso de nova reserva em tempo real. Visual em vermelho-esmalte e rosa-nude.">
+  <meta name="claude:search" content="Demonstração interativa de um app de agenda para manicures ligado a um site de agendamento: dois celulares lado a lado, o app da manicure e o site da cliente, com cadastro, ficha de anamnese, escolha de horário e aviso de nova reserva em tempo real. Visual claro em branco e dourado, com 6 layouts, 8 cores e 8 letras para personalizar.">
   <meta name="description" content="App de agenda para manicure com site de agendamento e ficha de anamnese das clientes.">
-  <meta name="theme-color" content="#8a1538">
+  <meta name="theme-color" content="#fffcf7">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Fraunces:opsz,wght@9..144,600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600&family=DM+Sans:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="css/temas.css">
   <link rel="stylesheet" href="css/estilo.css">
   <link rel="stylesheet" href="css/demo.css">
   <script src="config.js"></script>
@@ -18,9 +19,9 @@
 <body class="demo">
   <header class="demo-faixa">
     <div class="demo-in">
-      <p class="demo-marca"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2h6v5H9z"/><path d="M7.5 7h9a1.5 1.5 0 0 1 1.5 1.5V20a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8.5A1.5 1.5 0 0 1 7.5 7z"/><path d="M9 12v6"/></svg><span id="nome-app">Agenda da Manicure</span></p>
-      <h1>App da manicure + site de agendamento para as clientes</h1>
-      <p class="demo-lead" id="lead">Experimente os dois lados: faça um cadastro de teste no site da cliente, escolha um horário e veja o aviso chegar no app da manicure.</p>
+      <p class="demo-marca"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.2C10 5.6 6.2 9.6 6.2 15a5.8 6.6 0 0 0 11.6 0c0-5.4-3.8-9.4-5.8-12.8z"/><path d="M7 18.3c1.2-1.9 2.9-2.9 5-2.9s3.8 1 5 2.9"/></svg><span id="nome-app">Agenda da Manicure</span></p>
+      <h1>Sua agenda organizada. Seu link com a sua cara.</h1>
+      <p class="demo-lead" id="lead">Experimente os dois lados: agende um horário de teste no site da cliente e veja o aviso chegar no app da manicure.</p>
     </div>
   </header>
 
@@ -46,8 +47,8 @@
       <h2>Como funciona</h2>
       <ol>
         <li><strong>A manicure monta a agenda</strong><span>Escolhe semana, quinzena ou mês, os dias de atendimento e os horários de início. Cada atendimento dura em média 3 horas.</span></li>
-        <li><strong>Manda o link para as clientes</strong><span>Pelo WhatsApp ou Instagram. É o mesmo link para todas.</span></li>
-        <li><strong>A cliente faz a ficha uma vez só</strong><span>Dados e anamnese: saúde, alergias, unhas e preferências. Nas próximas vezes, só escolhe o horário.</span></li>
+        <li><strong>Escolhe o estilo e manda o link</strong><span>São 6 layouts, 8 combinações de cores e 8 tipos de letra. O mesmo link serve para todas as clientes.</span></li>
+        <li><strong>A cliente agenda em 3 passos</strong><span>Serviço, dia e hora, seus dados. A ficha de saúde e unhas é preenchida uma vez só.</span></li>
         <li><strong>A reserva cai no celular da manicure</strong><span>Com nome, dia e hora. Antes de atender, ela vê os alertas de saúde da ficha.</span></li>
       </ol>
     </section>
@@ -67,36 +68,6 @@
 
   <div class="toasts demo-toasts" aria-live="polite"></div>
 
-  <script>
-    // Quem abre esta página pode forçar o tema (data-theme="light" ou "dark" no <html>).
-    // Repassa o mesmo tema para os dois celulares; sem o atributo, eles seguem o tema do aparelho.
-    (() => {
-      const raiz = document.documentElement;
-      const quadros = [...document.querySelectorAll('.moldura iframe')];
-      const aplicar = (q) => {
-        try {
-          const html = q.contentDocument && q.contentDocument.documentElement;
-          if (!html) return;
-          const tema = raiz.getAttribute('data-theme');
-          if (tema) html.setAttribute('data-theme', tema); else html.removeAttribute('data-theme');
-        } catch (e) { /* quadro de outra origem: fica com o tema do aparelho */ }
-      };
-      // aplica cedo, assim que a página do quadro começa a montar, para não piscar no tema errado
-      const cedo = (q, ate) => {
-        try {
-          const d = q.contentDocument;
-          if (d && d.URL !== 'about:blank' && d.documentElement) return aplicar(q);
-        } catch (e) { return; }
-        if (Date.now() < ate) requestAnimationFrame(() => cedo(q, ate));
-      };
-      quadros.forEach((q) => {
-        q.addEventListener('load', () => aplicar(q)); // inclui recargas (ex.: "recomeçar")
-        new MutationObserver(() => cedo(q, Date.now() + 10000)).observe(q, { attributes: true, attributeFilter: ['src'] });
-      });
-      new MutationObserver(() => quadros.forEach(aplicar)).observe(raiz, { attributes: true, attributeFilter: ['data-theme'] });
-    })();
-  </script>
-
   <script type="module">
     import { MODO, CONFIG } from './js/api.js';
     {
@@ -105,7 +76,7 @@
       if (MODO !== 'demo') {
         document.getElementById('modo-demo').hidden = true;
         document.getElementById('modo-real').hidden = false;
-        document.getElementById('lead').textContent = 'Agenda, atendimentos do dia e fichas de anamnese das clientes num só lugar.';
+        document.getElementById('lead').textContent = 'Agenda, clientes e fichas num só lugar, com um link de agendamento do seu jeito.';
       } else {
         const { criarApiDemo } = await import('./js/api-demo.js');
         const api = criarApiDemo();

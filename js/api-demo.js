@@ -30,7 +30,7 @@ function semear() {
     bio: 'Atendimento com hora marcada, material esterilizado e muito carinho. Cada atendimento dura em média 3 horas.',
     duracao_padrao: 180, servicos: ['Pé e mão', 'Manicure', 'Pedicure', 'Alongamento em gel', 'Manutenção do alongamento', 'Esmaltação em gel'],
     confirmacao_automatica: true, antecedencia_min_horas: 2, cancelamento_min_horas: 24, fuso: tz,
-    email: 'demo@exemplo.com',
+    email: 'demo@exemplo.com', apelido: 'Ana', aparencia: {},
   };
   const agora = Date.now();
   const cli = (nome, tel, nasc, anamnese, extra = {}) => ({
@@ -109,6 +109,7 @@ function semear() {
 // ---------- a "API" ----------
 export function criarApiDemo() {
   let db = lerSalvo() || semear();
+  db.profissional = { apelido: 'Ana', aparencia: {}, ...db.profissional }; // exemplo gravado por uma versão antiga
   gravar(db);
   const ouvintes = { notificacao: new Set(), agenda: new Set() };
   const emitir = (tipo, dado) => ouvintes[tipo].forEach((fn) => { try { fn(copia(dado)); } catch (e) { console.error(e); } });
@@ -172,7 +173,7 @@ export function criarApiDemo() {
       return copia({
         nome: p.nome, slug: p.slug, whatsapp: p.whatsapp, endereco: p.endereco, bio: p.bio, servicos: p.servicos,
         duracao_padrao: p.duracao_padrao, fuso: p.fuso, confirmacao_automatica: p.confirmacao_automatica,
-        cancelamento_min_horas: p.cancelamento_min_horas,
+        cancelamento_min_horas: p.cancelamento_min_horas, aparencia: p.aparencia || {},
       });
     },
 
@@ -293,10 +294,11 @@ export function criarApiDemo() {
     async meuPerfil() { await espera(); return copia(prof()); },
     async salvarPerfil(dados) {
       await espera(150);
-      const permitidos = ['nome', 'slug', 'whatsapp', 'endereco', 'bio', 'duracao_padrao', 'servicos', 'confirmacao_automatica', 'antecedencia_min_horas', 'cancelamento_min_horas', 'fuso'];
+      const permitidos = ['nome', 'slug', 'whatsapp', 'endereco', 'bio', 'duracao_padrao', 'servicos', 'confirmacao_automatica', 'antecedencia_min_horas', 'cancelamento_min_horas', 'fuso', 'apelido', 'aparencia'];
       for (const k of permitidos) if (k in dados) db.profissional[k] = dados[k];
       if ('whatsapp' in dados) db.profissional.whatsapp = normalizarTelefone(dados.whatsapp);
       salvar();
+      emitir('agenda', { perfil: true });
       return copia(prof());
     },
     async slugDisponivel(slug) { return slug === prof().slug || slug.length >= 3; },

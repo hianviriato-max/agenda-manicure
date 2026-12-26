@@ -126,6 +126,7 @@ async function main() {
     const p = await rpc(q, 'pub_perfil', ['studio-a']);
     ok(p && p.nome === 'Studio A' && p.whatsapp === '11955550100' && p.duracao_padrao === 180 && Array.isArray(p.servicos), 'devolve dados públicos', p);
     ok(!('id' in p) && !('antecedencia_min_horas' in p), 'não expõe id interno');
+    ok(p.aparencia && typeof p.aparencia === 'object' && !('apelido' in p), 'devolve a aparência do site e não expõe o apelido', p);
     ok((await rpc(q, 'pub_perfil', ['  STUDIO-A '])) !== null, 'ignora maiúsculas e espaços no link');
     ok((await rpc(q, 'pub_perfil', ['nao-existe'])) === null, 'link inexistente → null');
   });

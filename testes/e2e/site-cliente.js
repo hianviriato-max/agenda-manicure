@@ -4,12 +4,26 @@ const { BASE, checa, abrir, clicar, esperarTexto, pausa, responderPasso, relator
 const URL_SITE = `${BASE}/agendar.html?p=demo`;
 const texto = (f, s) => f.$eval(s, (el) => el.innerText).catch(() => '');
 
-async function cadastroCompleto(p, { nome = 'Ana Paula Teste', tel = '11987654321', nasc = '15041990' } = {}) {
-  await clicar(p, '[data-acao="cadastro"]');
+// erro no próprio campo ou no fim do formulário
+const erro = (p, form, x) => p.waitForFunction(([f, t]) => [...document.querySelectorAll(`${f} .erro-form, ${f} .erro-campo`)].some((e) => !e.hidden && e.textContent.includes(t)), [form, x], { timeout: 6000 }).then(() => true, () => false);
+
+/** Passos 1 e 2: serviço, dia e hora. */
+async function escolherServicoEHora(p, servico = 'Pé e mão') {
+  await p.waitForSelector('#f-servico');
+  await clicar(p, `#f-servico input[value="${servico}"]`);
+  await clicar(p, '#f-servico [type=submit]');
+  await p.waitForSelector('.grade-horarios .horario', { timeout: 8000 });
+  await clicar(p, '.grade-horarios .horario');
+  await clicar(p, '#f-horario [type=submit]');
+}
+async function preencherDados(p, { nome = 'Ana Paula Teste', tel = '11987654321', nasc = '15041990' } = {}) {
+  await p.waitForSelector('#cd-nome');
   await p.fill('#cd-nome', nome);
   await p.fill('#cd-tel', tel);
   await p.fill('#cd-nasc', nasc);
   await clicar(p, '#f-cadastro [type=submit]');
+}
+async function preencherFicha(p) {
   for (let i = 0; i < 2; i++) {
     await p.waitForSelector('#f-cadastro fieldset.q');
     await responderPasso(p);
@@ -24,42 +38,88 @@ async function cadastroCompleto(p, { nome = 'Ana Paula Teste', tel = '1198765432
 (async () => {
   const { browser, ctx, erros } = await abrir({ viewport: { width: 390, height: 844 } });
   const p = await ctx.newPage();
+  const passoAtual = () => texto(p, '.passos .atual span');
 
-  // ---------- início ----------
+  // ---------- passo 1: serviço ----------
   await p.goto(URL_SITE);
-  await p.waitForSelector('.boas-vindas');
+  await p.waitForSelector('#f-servico');
   checa((await texto(p, 'h1')).includes('Studio Bella Unhas'), 'site mostra o nome do studio');
-  checa(await p.$('[data-acao="cadastro"]') && await p.$('[data-acao="entrar"]'), 'início tem as duas opções');
+  checa((await texto(p, '#corpo h2')) === 'Agende seu horário', 'título "Agende seu horário"');
+  checa((await p.$$eval('.passos li span', (l) => l.map((x) => x.textContent))).join() === 'Serviço,Dia e hora,Seus dados' && (await passoAtual()) === 'Serviço', '3 passos, começando em Serviço');
+  await clicar(p, '#f-servico [type=submit]');
+  checa(await erro(p, '#f-servico', 'Escolha um serviço'), 'exige escolher o serviço');
+  await clicar(p, '#f-servico input[value="Pé e mão"]');
+  await clicar(p, '#f-servico [type=submit]');
 
-  // ---------- cadastro: validações do passo 1 ----------
-  await clicar(p, '[data-acao="cadastro"]');
-  await p.waitForSelector('#f-cadastro');
-  checa((await texto(p, '.prog-txt')).includes('Passo 1 de 4'), 'progresso passo 1 de 4');
+  // ---------- passo 2: dia e hora ----------
+  await p.waitForSelector('.grade-horarios .horario', { timeout: 8000 });
+  checa((await passoAtual()) === 'Dia e hora', 'passo 2: Dia e hora');
+  checa(!(await p.isVisible('.site-bio')), 'nos passos seguintes o topo encolhe');
+  await clicar(p, '#f-horario [type=submit]');
+  checa(await erro(p, '#f-horario', 'Escolha uma hora'), 'exige escolher a hora');
+  checa((await p.$$('#cal-cliente .cal-dia:not([disabled])')).length > 0, 'calendário tem dias livres clicáveis');
+  const diaSel = await p.$eval('#cal-cliente .cal-dia.sel', (b) => b.dataset.dia);
+  checa(!!diaSel, 'primeiro dia livre já vem selecionado');
+  const podeAvancar = await p.$eval('[data-acao="mes-prox"]', (b) => !b.disabled);
+  checa(await p.$eval('[data-acao="mes-ant"]', (b) => b.disabled), 'não volta para antes do mês atual');
+  if (podeAvancar) {
+    const mes1 = await texto(p, '.cal-mes');
+    await clicar(p, '[data-acao="mes-prox"]');
+    await p.waitForFunction((m) => document.querySelector('.cal-mes').innerText !== m, mes1);
+    checa((await p.$$('.grade-horarios .horario')).length > 0, 'no mês seguinte já seleciona dia com horário');
+    await clicar(p, '[data-acao="mes-ant"]');
+    await p.waitForFunction((m) => document.querySelector('.cal-mes').innerText === m, mes1);
+    checa(true, 'volta o mês');
+  }
+  await clicar(p, '.grade-horarios .horario');
+  checa((await p.$$('.horario.sel[aria-pressed="true"]')).length === 1, 'marca a hora escolhida');
+  const dias = await p.$$eval('#cal-cliente .cal-dia:not([disabled])', (bs) => bs.map((b) => b.dataset.dia));
+  if (dias.length > 1) {
+    await clicar(p, `#cal-cliente .cal-dia[data-dia="${dias[1]}"]`);
+    await p.waitForSelector(`#cal-cliente .cal-dia.sel[data-dia="${dias[1]}"]`);
+    checa(!(await p.$('.horario.sel')), 'trocar o dia desmarca a hora');
+  }
+  // Voltar mantém o serviço
+  await clicar(p, '#f-horario [data-acao="servico-voltar"]');
+  await p.waitForSelector('#f-servico');
+  checa(await p.$eval('#f-servico input[value="Pé e mão"]', (i) => i.checked), 'Voltar mantém o serviço escolhido');
+  await clicar(p, '#f-servico [type=submit]');
+  await p.waitForSelector('.grade-horarios .horario');
+  await clicar(p, '.grade-horarios .horario');
+  const hora = await texto(p, '.horario.sel strong');
+  await clicar(p, '#f-horario [type=submit]');
+
+  // ---------- passo 3: seus dados ----------
+  await p.waitForSelector('#cd-nome');
+  checa((await passoAtual()) === 'Seus dados', 'passo 3: Seus dados');
+  checa((await texto(p, '.resumo-ag')).includes(hora) && (await texto(p, '.resumo-ag')).includes('Pé e mão'), 'mostra o serviço, o dia e a hora escolhidos');
   await clicar(p, '#f-cadastro [type=submit]');
-  checa((await texto(p, '.erro-form')).includes('nome completo'), 'valida nome vazio');
+  checa(await erro(p, '#f-cadastro', 'Preencha este campo para continuar.'), 'campo vazio');
   await p.fill('#cd-nome', 'Ana Paula Teste');
   await p.fill('#cd-tel', '1198765');
   await clicar(p, '#f-cadastro [type=submit]');
-  checa((await texto(p, '.erro-form')).includes('WhatsApp'), 'valida telefone curto');
+  checa(await erro(p, '#f-cadastro', 'Confira o telefone, com DDD.'), 'telefone inválido');
+  checa((await p.$$('.erro-campo')).length === 1, 'só um aviso por vez');
   await p.fill('#cd-tel', '11987654321');
   checa((await p.inputValue('#cd-tel')) === '(11) 98765-4321', 'máscara do telefone');
   await p.fill('#cd-nasc', '31021990');
   checa((await p.inputValue('#cd-nasc')) === '31/02/1990', 'máscara da data');
   await clicar(p, '#f-cadastro [type=submit]');
-  checa((await texto(p, '.erro-form')).includes('nascimento'), 'valida data inexistente (31/02)');
+  checa(await erro(p, '#f-cadastro', 'Confira a data'), 'data inexistente (31/02)');
   await p.fill('#cd-nasc', '15/04/2090');
   await clicar(p, '#f-cadastro [type=submit]');
-  checa((await texto(p, '.erro-form')).includes('nascimento'), 'valida data no futuro');
+  checa(await erro(p, '#f-cadastro', 'Confira a data'), 'data no futuro');
   await p.fill('#cd-nasc', '15041990');
   await p.fill('#cd-email', 'email-invalido');
   await clicar(p, '#f-cadastro [type=submit]');
-  checa((await texto(p, '.erro-form')).includes('e-mail'), 'valida e-mail inválido');
+  checa(await erro(p, '#f-cadastro', 'Confira o e-mail'), 'e-mail inválido');
   await p.fill('#cd-email', 'ana@exemplo.com');
   await clicar(p, '#f-cadastro [type=submit]');
 
-  // ---------- passo 2: saúde ----------
+  // ---------- ficha de cuidado ----------
   await p.waitForSelector('[data-q="diabetes"]');
-  checa((await texto(p, '.prog-txt')).includes('Passo 2 de 4'), 'avançou para o passo 2');
+  checa((await texto(p, '#corpo h2')) === 'Sua ficha de cuidado' && (await texto(p, '#corpo')).includes('Responda com calma. Essas informações ajudam a cuidar bem de você.'), 'ficha: título e texto de apoio');
+  checa((await texto(p, '.prog-txt')).includes('Parte 1 de 3'), 'ficha: parte 1 de 3');
   await clicar(p, '#f-cadastro [type=submit]');
   checa(/Faltam \d+ perguntas/.test(await texto(p, '.erro-form')), 'exige respostas obrigatórias');
   checa((await p.$$('.q.falta')).length >= 8, 'marca perguntas sem resposta');
@@ -72,7 +132,7 @@ async function cadastroCompleto(p, { nome = 'Ana Paula Teste', tel = '1198765432
   await responderPasso(p);
   await clicar(p, '#f-cadastro [type=submit]');
   await p.waitForSelector('[data-q="micose"]');
-  checa((await texto(p, '.prog-txt')).includes('Passo 3 de 4'), 'avançou para o passo 3');
+  checa((await texto(p, '.prog-txt')).includes('Parte 2 de 3'), 'ficha: parte 2 de 3');
 
   // voltar mantém respostas
   await clicar(p, '[data-acao="passo-voltar"]');
@@ -83,73 +143,88 @@ async function cadastroCompleto(p, { nome = 'Ana Paula Teste', tel = '1198765432
   checa(await p.$eval('[data-det="alergia"]', (d) => !d.hidden), 'detalhe continua visível ao voltar');
   await clicar(p, '[data-acao="passo-voltar"]');
   await p.waitForSelector('#cd-nome');
-  checa((await p.inputValue('#cd-nome')) === 'Ana Paula Teste', 'passo 1 mantém o nome');
-  checa((await p.inputValue('#cd-nasc')) === '15/04/1990', 'passo 1 mantém a data');
-  checa((await p.inputValue('#cd-email')) === 'ana@exemplo.com', 'passo 1 mantém o e-mail');
+  checa((await p.inputValue('#cd-nome')) === 'Ana Paula Teste' && (await p.inputValue('#cd-nasc')) === '15/04/1990' && (await p.inputValue('#cd-email')) === 'ana@exemplo.com', 'voltar mantém os dados');
   await clicar(p, '#f-cadastro [type=submit]');
   await p.waitForSelector('[data-q="diabetes"]');
-  await clicar(p, '#f-cadastro [type=submit]');
-  await p.waitForSelector('[data-q="micose"]');
-  await responderPasso(p);
-  await clicar(p, '#f-cadastro [type=submit]');
 
-  // passo 4: preferências + consentimento
-  await p.waitForSelector('#cd-verdade');
-  checa((await texto(p, '.prog-txt')).includes('Passo 4 de 4'), 'passo 4 de 4');
-  await clicar(p, '#f-cadastro [type=submit]');
-  checa((await texto(p, '.erro-form')).includes('confirmações'), 'exige os dois consentimentos');
-  await clicar(p, '#cd-verdade');
-  await clicar(p, '#f-cadastro [type=submit]');
-  checa((await texto(p, '.erro-form')).includes('confirmações'), 'exige o consentimento LGPD também');
-  await clicar(p, '#cd-lgpd');
-  await clicar(p, '#f-cadastro [type=submit]');
+  // ---------- salvar e continuar depois ----------
+  checa(!(await p.evaluate(() => localStorage.getItem('am-ficha-demo'))), 'a ficha não fica no aparelho sem a cliente pedir');
+  await clicar(p, '[data-acao="salvar-depois"]');
+  await p.waitForSelector('.sucesso');
+  checa((await texto(p, '.sucesso')).includes('Sua ficha está guardada') && (await texto(p, '.sucesso')).includes('ainda não foi reservado'), 'avisa que guardou e que o horário não está reservado');
+  await p.close();
+  const q = await ctx.newPage(); // fechou a aba e abriu o link de novo
+  await q.goto(URL_SITE);
+  await q.waitForSelector('.ficha-guardada');
+  checa(true, 'ao abrir o link de novo, oferece continuar a ficha');
+  checa(await q.$eval('#f-servico input[value="Pé e mão"]', (i) => i.checked), 'lembra o serviço escolhido');
+  await clicar(q, '.ficha-guardada [data-acao="cadastro"]');
+  await q.waitForSelector('[data-q="diabetes"]');
+  checa((await q.inputValue('#an-alergia_det')) === 'Esmalte com formol', 'continua de onde parou');
+  await clicar(q, '#f-cadastro [type=submit]');
+  await q.waitForSelector('[data-q="micose"]');
+  await responderPasso(q);
+  await clicar(q, '#f-cadastro [type=submit]');
+  await q.waitForSelector('#cd-verdade');
+  checa((await texto(q, '#f-cadastro [type=submit]')) === 'Enviar ficha', 'última parte: botão "Enviar ficha"');
+  await clicar(q, '#f-cadastro [type=submit]');
+  checa(await erro(q, '#f-cadastro', 'confirmações'), 'exige os dois consentimentos');
+  await clicar(q, '#cd-verdade');
+  await clicar(q, '#f-cadastro [type=submit]');
+  checa(await erro(q, '#f-cadastro', 'confirmações'), 'exige o consentimento LGPD também');
+  await clicar(q, '#cd-lgpd');
+  await clicar(q, '#f-cadastro [type=submit]');
+  await esperarTexto(q, '.toasts', 'Ficha enviada. Obrigada!');
+  checa(!(await q.evaluate(() => localStorage.getItem('am-ficha-demo') || sessionStorage.getItem('am-rascunho-demo'))), 'apaga a ficha do aparelho depois de enviar');
 
-  // ---------- escolher horário ----------
-  await p.waitForSelector('.grade-horarios .horario', { timeout: 8000 });
-  checa((await p.$$('#cal-cliente .cal-dia:not([disabled])')).length > 0, 'calendário tem dias livres clicáveis');
-  const diaSel = await p.$eval('#cal-cliente .cal-dia.sel', (b) => b.dataset.dia);
-  checa(!!diaSel, 'primeiro dia livre já vem selecionado');
-  // navegação de meses
-  const podeAvancar = await p.$eval('[data-acao="mes-prox"]', (b) => !b.disabled);
-  checa(await p.$eval('[data-acao="mes-ant"]', (b) => b.disabled), 'não volta para antes do mês atual');
-  if (podeAvancar) {
-    const mes1 = await texto(p, '.cal-mes');
-    await clicar(p, '[data-acao="mes-prox"]');
-    await p.waitForFunction((m) => document.querySelector('.cal-mes').innerText !== m, mes1);
-    const mes2 = await texto(p, '.cal-mes');
-    checa(mes2 !== mes1, 'avança o mês');
-    checa((await p.$$('.grade-horarios .horario')).length > 0, 'no mês seguinte já seleciona dia com horário');
-    await clicar(p, '[data-acao="mes-ant"]');
-    await p.waitForFunction((m) => document.querySelector('.cal-mes').innerText === m, mes1);
-    checa(true, 'volta o mês');
-  }
-  // escolher outro dia
-  const dias = await p.$$eval('#cal-cliente .cal-dia:not([disabled])', (bs) => bs.map((b) => b.dataset.dia));
-  if (dias.length > 1) {
-    await clicar(p, `#cal-cliente .cal-dia[data-dia="${dias[1]}"]`);
-    await p.waitForSelector(`#cal-cliente .cal-dia.sel[data-dia="${dias[1]}"]`);
-    checa(true, 'seleciona outro dia no calendário');
-  }
-  await clicar(p, '.grade-horarios .horario');
-  await p.waitForSelector('#f-confirmar');
-  checa(!(await p.$('[name=cf-mudou]')), 'recém-cadastrada não vê a pergunta "mudou a saúde"');
-  await clicar(p, '#f-confirmar [type=submit]');
-  checa((await texto(p, '.erro-form')).includes('serviço'), 'exige escolher o serviço');
-  await p.selectOption('#cf-serv', 'Pé e mão');
-  await p.fill('#cf-obs', 'Quero francesinha');
-  await clicar(p, '#f-confirmar [type=submit]');
-  await p.waitForSelector('.sucesso', { timeout: 6000 });
-  checa((await texto(p, '.sucesso h2')).includes('confirmado'), 'tela de sucesso: horário confirmado');
-  const gcal = await p.$eval('.sucesso a[href*="calendar.google.com"]', (a) => a.href);
+  // sem horário escolhido (abriu de novo) → escolhe e confirma
+  await q.waitForSelector('.grade-horarios .horario', { timeout: 8000 });
+  await clicar(q, '.grade-horarios .horario');
+  await clicar(q, '#f-horario [type=submit]');
+  await q.waitForSelector('#f-confirmar');
+  checa(!(await q.$('[name=cf-mudou]')), 'recém-cadastrada não vê a pergunta "mudou a saúde"');
+  checa((await texto(q, '#f-confirmar')).includes('Ana Paula Teste') && (await texto(q, '#f-confirmar [type=submit]')) === 'Confirmar agendamento', 'confirmação com o nome dela');
+  await q.fill('#cf-obs', 'Quero francesinha');
+  // alguém reserva esse horário no mesmo instante → volta para o passo 2
+  await q.evaluate(() => {
+    const k = 'agenda-manicure-demo-v1', db = JSON.parse(localStorage.getItem(k));
+    sessionStorage.setItem('antes', JSON.stringify(db));
+  });
+  const ocupar = await ctx.newPage();
+  await ocupar.goto(URL_SITE);
+  await ocupar.evaluate(() => {
+    const k = 'agenda-manicure-demo-v1', db = JSON.parse(localStorage.getItem(k));
+    const ativos = new Set(db.agendamentos.filter((a) => ['pendente', 'confirmado'].includes(a.status)).map((a) => a.horario_id));
+    const min = Date.now() + db.profissional.antecedencia_min_horas * 36e5;
+    const h = db.horarios.filter((x) => !ativos.has(x.id) && new Date(x.inicio) > min).sort((a, b) => a.inicio.localeCompare(b.inicio))[0];
+    db.agendamentos.push({ id: 'ocupou', profissional_id: db.profissional.id, cliente_id: db.clientes[0].id, horario_id: h.id, inicio: h.inicio, fim: h.fim, servico: 'Manicure', observacoes: '', mudanca_saude: '', status: 'confirmado', origem: 'app', criado_em: new Date().toISOString() });
+    localStorage.setItem(k, JSON.stringify(db));
+  });
+  await ocupar.close();
+  await clicar(q, '#f-confirmar [type=submit]');
+  await esperarTexto(q, '.toasts', 'Esse horário acabou de ser reservado. Escolha outro, por favor.');
+  await q.waitForSelector('.grade-horarios .horario');
+  checa(!(await q.$('.horario.sel')), 'horário ocupado: avisa e volta para escolher outro');
+  await clicar(q, '.grade-horarios .horario');
+  await clicar(q, '#f-horario [type=submit]');
+  await q.waitForSelector('#f-confirmar');
+  await clicar(q, '#f-confirmar [type=submit]');
+  await q.waitForSelector('.sucesso', { timeout: 6000 });
+  const fim = await texto(q, '.sucesso');
+  checa(fim.includes('Horário agendado!') && /Te esperamos (no|na) .+, às \d\d:\d\d\. 🤍/.test(fim), 'mensagem final: ' + fim.split('\n').slice(0, 3).join(' '));
+  const gcal = await q.$eval('.sucesso a[href*="calendar.google.com"]', (a) => a.href);
   checa(/dates=\d{8}T\d{6}Z%2F\d{8}T\d{6}Z/.test(gcal), 'link do Google Agenda com datas');
-  const zap = await p.$eval('.sucesso a[href*="wa.me"]', (a) => a.href);
+  const zap = await q.$eval('.sucesso a[href*="wa.me"]', (a) => a.href);
   checa(zap.startsWith('https://wa.me/5511955550100?text='), 'link do WhatsApp da manicure');
+  await continuar(q, ctx, browser, erros);
+})().catch((e) => { console.error(e); process.exit(1); });
 
+async function continuar(p, ctx, browser, erros) {
   // meus horários
   await clicar(p, '.sucesso [data-acao="inicio"]');
   await p.waitForSelector('.meus-horarios');
   checa((await texto(p, 'h2')).includes('Olá, Ana'), 'saudação pelo primeiro nome');
-  checa((await p.$$('.meu-horario')).length === 1, 'mostra o horário marcado');
+  checa((await p.$$('.meu-horario')).length === 1 && (await texto(p, '.meu-horario')).includes('Pé e mão'), 'mostra o horário marcado, com o serviço');
   checa(!!(await p.$('.meu-horario [data-acao="cancelar"]')), 'horário com mais de 24h pode ser cancelado');
   await clicar(p, '.meu-horario [data-acao="cancelar"]');
   await p.waitForSelector('.folha [data-r="1"]');
@@ -164,37 +239,30 @@ async function cadastroCompleto(p, { nome = 'Ana Paula Teste', tel = '1198765432
 
   // sair
   await clicar(p, '[data-acao="sair"]');
-  await p.waitForSelector('.boas-vindas');
+  await p.waitForSelector('#f-servico');
   checa(true, 'sair volta para o início');
 
   // ---------- telefone já cadastrado no cadastro novo ----------
-  await clicar(p, '[data-acao="cadastro"]');
-  await p.waitForSelector('#cd-nome');
-  await p.fill('#cd-nome', 'Outra Pessoa');
-  await p.fill('#cd-tel', '11955550101');
-  await p.fill('#cd-nasc', '01011990');
-  await clicar(p, '#f-cadastro [type=submit]');
-  for (let i = 0; i < 2; i++) { await p.waitForSelector('#f-cadastro fieldset.q'); await responderPasso(p); await clicar(p, '#f-cadastro [type=submit]'); }
-  await p.waitForSelector('#cd-verdade');
-  await clicar(p, '#cd-verdade'); await clicar(p, '#cd-lgpd');
-  await clicar(p, '#f-cadastro [type=submit]');
+  await escolherServicoEHora(p, 'Manicure');
+  await preencherDados(p, { nome: 'Outra Pessoa', tel: '11955550101', nasc: '01011990' });
+  await preencherFicha(p);
   await p.waitForSelector('#f-entrar');
-  checa((await p.inputValue('#e-tel')) === '(11) 95555-0101', 'telefone já cadastrado → Entrar com telefone preenchido');
+  checa((await p.inputValue('#e-tel')) === '(11) 95555-0101', 'telefone já cadastrado → entrar com telefone preenchido');
   checa((await texto(p, '.aviso')).includes('já tem cadastro'), 'avisa que já tem cadastro');
 
-  // ---------- entrar ----------
+  // ---------- entrar (o horário escolhido continua) ----------
+  await clicar(p, '#f-entrar [type=submit]');
+  checa(await erro(p, '#f-entrar', 'Preencha este campo para continuar.'), 'entrar: exige a data');
   await p.fill('#e-nasc', '12031988');
   await clicar(p, '#f-entrar [type=submit]');
-  await p.waitForSelector('.grade-horarios .horario', { timeout: 8000 });
-  checa(true, 'entrar com telefone + nascimento');
-  await clicar(p, '.grade-horarios .horario');
-  await p.waitForSelector('#f-confirmar');
+  await p.waitForSelector('#f-confirmar', { timeout: 8000 });
+  checa((await texto(p, '#f-confirmar')).includes('Mariana Costa') && (await texto(p, '.resumo-ag')).includes('Manicure'), 'depois de entrar, vai direto para confirmar o horário escolhido');
   checa(!!(await p.$('[name=cf-mudou]')), 'cliente antiga vê a pergunta "mudou a saúde"');
-  await p.selectOption('#cf-serv', { index: 1 });
+  checa(!(await p.evaluate(() => sessionStorage.getItem('am-rascunho-demo') || localStorage.getItem('am-ficha-demo'))), 'ao entrar, apaga do aparelho as respostas da ficha');
   await clicar(p, 'label[for="cf-mudou-s"]');
   checa(await p.$eval('#cf-mudou-det', (d) => !d.hidden), 'campo de mudança aparece ao responder Sim');
   await clicar(p, '#f-confirmar [type=submit]');
-  checa((await texto(p, '.erro-form')).includes('mudou'), 'exige descrever a mudança');
+  checa(await erro(p, '#f-confirmar', 'Preencha este campo para continuar.'), 'exige descrever a mudança');
   await p.fill('#cf-saude', 'Comecei a tomar anticoagulante');
   await clicar(p, '#f-confirmar [type=submit]');
   await p.waitForSelector('.sucesso');
@@ -206,11 +274,9 @@ async function cadastroCompleto(p, { nome = 'Ana Paula Teste', tel = '1198765432
   const antes = (await p.$$('.meu-horario')).length;
   let viuLimite = false;
   for (let i = 0; i < 4; i++) {
-    await clicar(p, '[data-acao="agendar"]');
-    await p.waitForSelector('.grade-horarios .horario', { timeout: 8000 });
-    await clicar(p, '.grade-horarios .horario');
+    await clicar(p, '[data-acao="novo"]');
+    await escolherServicoEHora(p, 'Manicure');
     await p.waitForSelector('#f-confirmar');
-    await p.selectOption('#cf-serv', { index: 1 });
     await clicar(p, '#f-confirmar [type=submit]');
     const r = await Promise.race([
       p.waitForSelector('.sucesso', { timeout: 6000 }).then(() => 'ok'),
@@ -259,6 +325,17 @@ async function cadastroCompleto(p, { nome = 'Ana Paula Teste', tel = '1198765432
   checa((await p.inputValue('#cd-tel')) === '(21) 99999-8888', 'telefone desconhecido → cadastro com telefone preenchido');
   checa((await texto(p, '.aviso')).includes('Não achamos'), 'avisa que não achou cadastro');
 
+  // ---------- link só da ficha (mensagem de WhatsApp da manicure) ----------
+  const pf = await ctx.newPage();
+  await pf.goto(`${URL_SITE}&ficha=1`);
+  await pf.waitForSelector('#cd-nome');
+  checa(!(await pf.$('.passos')), 'link da ficha abre direto nos dados, sem os passos do agendamento');
+  await preencherDados(pf, { nome: 'Só Ficha', tel: '11944443333', nasc: '02021992' });
+  await preencherFicha(pf);
+  await esperarTexto(pf, '#corpo', 'Olá, Só');
+  checa((await texto(pf, '#corpo')).includes('não tem horários marcados'), 'depois da ficha, mostra os horários dela');
+  await pf.close();
+
   // ---------- regra das 24h para cancelar ----------
   await p.evaluate(() => {
     const k = 'agenda-manicure-demo-v1';
@@ -288,4 +365,4 @@ async function cadastroCompleto(p, { nome = 'Ana Paula Teste', tel = '1198765432
   checa(erros.length === 0, 'sem erros no console: ' + erros.join(' | '));
   await browser.close();
   relatorio('site-cliente');
-})().catch((e) => { console.error(e); process.exit(1); });
+}

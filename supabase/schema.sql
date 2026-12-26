@@ -29,6 +29,10 @@ create table if not exists public.profissionais (
   fuso text not null default 'America/Sao_Paulo',
   criado_em timestamptz not null default now()
 );
+-- nome da manicure (saudação do app) e aparência escolhida (layout, cores e letras)
+alter table public.profissionais add column if not exists apelido text not null default '' check (char_length(apelido) <= 40);
+alter table public.profissionais add column if not exists aparencia jsonb not null default '{}'::jsonb
+  check (jsonb_typeof(aparencia) = 'object' and char_length(aparencia::text) <= 500);
 
 -- Clientes + ficha de anamnese (respostas em JSON)
 create table if not exists public.clientes (
@@ -272,7 +276,8 @@ language sql stable security definer set search_path = '' as $$
   select json_build_object(
     'nome', p.nome, 'slug', p.slug, 'whatsapp', p.whatsapp, 'endereco', p.endereco, 'bio', p.bio,
     'servicos', p.servicos, 'duracao_padrao', p.duracao_padrao, 'fuso', p.fuso,
-    'confirmacao_automatica', p.confirmacao_automatica, 'cancelamento_min_horas', p.cancelamento_min_horas)
+    'confirmacao_automatica', p.confirmacao_automatica, 'cancelamento_min_horas', p.cancelamento_min_horas,
+    'aparencia', p.aparencia)
   from public.profissionais p where p.slug = lower(btrim(p_slug));
 $$;
 

@@ -1,6 +1,6 @@
 // App da manicure: agenda, atendimentos do dia, clientes/fichas, avisos e ajustes.
 import { carregarApi, MODO, CONFIG, mensagemErro, emPonte } from './api.js';
-import { $, $$, icone, toast, abrirFolha, fecharTodasFolhas, confirmar, comCarregando, carregandoHTML, calendarioHTML } from './ui.js';
+import { $, $$, icone, toast, abrirFolha, fecharTodasFolhas, confirmar, comCarregando, carregandoHTML, calendarioHTML, erroCampo, limparErros } from './ui.js';
 import {
   esc, FUSO_PADRAO, FUSOS_BR, DIAS_CURTOS, pad, hojeChave, chaveDia, horaTexto, paraInstante, somarDias, somarMeses,
   diaSemana, diaLongo, diaCurto, diaAmigavel, intervaloTexto, duracaoTexto, idade, tempoRelativo, dataCurta,
@@ -8,6 +8,10 @@ import {
   normalizarTelefone, dataBR, sobrepoe, saudacao,
 } from './util.js';
 import { alertas, resumoHTML, formHTML, ligarForm, lerForm, temFicha } from './anamnese.js';
+import {
+  CORES, LETRAS, ESTILOS, normalizarAparencia, aplicarAparencia, aplicarGuardada, guardada, carregarLetras,
+  siteExemploHTML, atributosTema, nomeDe,
+} from './tema.js';
 
 const NOME_APP = CONFIG.NOME_APP || 'Agenda da Manicure';
 const raiz = document.getElementById('raiz');
@@ -16,10 +20,16 @@ const S = {
   view: 'hoje', param: null, ultimaAba: 'hoje', pilha: [], hashAtual: '',
   mes: null, dia: null, cacheAgenda: null, clientes: null,
   render: 0, rotasLigadas: false, instalar: null, recuperando: false,
+  ap: null, // aparência que está sendo escolhida (tela Aparência)
 };
+const K_APARENCIA = 'am-aparencia-app';
+aplicarGuardada(K_APARENCIA);
 const tz = () => S.perfil?.fuso || FUSO_PADRAO;
 const inicioDia = (chave) => paraInstante(chave, '00:00', tz()).toISOString();
-const ABAS = ['hoje', 'agenda', 'clientes', 'ajustes'];
+const ABAS = ['hoje', 'agenda', 'clientes', 'fichas', 'link'];
+const NOMES_ABAS = { hoje: 'Hoje', agenda: 'Agenda', clientes: 'Clientes', fichas: 'Fichas', link: 'Meu link' };
+const ICONES_ABAS = { fichas: 'nota' };
+const TEL_INVALIDO = 'Confira o telefone, com DDD.';
 const STATUS = { pendente: 'Aguardando', confirmado: 'Confirmado', concluido: 'Concluído', cancelado: 'Cancelado', faltou: 'Faltou' };
 const ATIVO = (a) => a.status !== 'cancelado';
 
@@ -27,7 +37,7 @@ const ATIVO = (a) => a.status !== 'cancelado';
 const chipAlerta = (txt, nivel = 'alto') => `<span class="chip-alerta ${nivel}">${icone('alerta')}${esc(txt)}</span>`;
 const pillStatus = (st) => `<span class="pill st-${st}">${esc(STATUS[st] || st)}</span>`;
 const avatar = (nome, cls = '') => `<span class="avatar ${cls}" aria-hidden="true">${esc(iniciais(nome))}</span>`;
-const vazio = (titulo, texto = '', botao = '') => `<div class="vazio">${icone('esmalte')}<strong>${esc(titulo)}</strong>${texto ? `<p>${esc(texto)}</p>` : ''}${botao}</div>`;
+const vazio = (titulo, texto = '', botao = '') => `<div class="vazio">${icone('marca')}<strong>${esc(titulo)}</strong>${texto ? `<p>${esc(texto)}</p>` : ''}${botao}</div>`;
 const linkZap = (tel, msg, txt = 'WhatsApp', cls = 'btn sec') => {
   const href = linkWhatsApp(tel, msg);
   return href ? `<a class="${cls}" href="${esc(href)}" target="_blank" rel="noopener">${icone('whats')}${esc(txt)}</a>` : '';
@@ -63,11 +73,12 @@ function cardLivre(h, { acoes = true } = {}) {
   </div>`;
 }
 
-function linkAgendamento() {
+function linkAgendamento({ ficha = false } = {}) {
   const u = new URL('agendar.html', location.href);
   u.search = '';
   u.hash = '';
   if (!(CONFIG.SLUG_PADRAO && CONFIG.SLUG_PADRAO === S.perfil.slug)) u.searchParams.set('p', S.perfil.slug);
+  if (ficha) u.searchParams.set('ficha', '1');
   return u.href;
 }
 
@@ -77,19 +88,19 @@ const msg = {
   confirmacao(a) {
     const { k, h } = quando(a);
     return `Olá, ${primeiroNome(a.cliente?.nome)}! Seu horário no ${S.perfil.nome} está confirmado: ${diaLongo(k)}, às ${h}.`
-      + (S.perfil.endereco ? `\nEndereço: ${S.perfil.endereco}` : '') + '\nQualquer imprevisto, me avise por aqui. Até lá! 💅';
+      + (S.perfil.endereco ? `\nEndereço: ${S.perfil.endereco}` : '') + '\nQualquer imprevisto, me avise por aqui. Até lá! 🤍';
   },
   lembrete(a) {
     const { k, h } = quando(a);
     const dia = k === somarDias(hojeChave(tz()), 1) ? 'amanhã' : k === hojeChave(tz()) ? 'hoje' : `${diaLongo(k)}`;
-    return `Oi, ${primeiroNome(a.cliente?.nome)}! Passando para lembrar do seu horário ${dia}, às ${h}. Te espero! 💅`;
+    return `Oi, ${primeiroNome(a.cliente?.nome)}! Passando para lembrar do seu horário ${dia}, às ${h}. Te espero! 🤍`;
   },
   cancelamento(a) {
     const { k, h } = quando(a);
     return `Oi, ${primeiroNome(a.cliente?.nome)}. Precisei cancelar seu horário de ${diaLongo(k)}, às ${h}. Me desculpe! Se quiser remarcar, escolha outro horário aqui: ${linkAgendamento()}`;
   },
   ficha(c) {
-    return `Oi, ${primeiroNome(c.nome)}! Para eu te atender com todo cuidado, preencha sua ficha rapidinho por este link: ${linkAgendamento()}`;
+    return `Oi, ${primeiroNome(c.nome)}! Para eu te atender com todo cuidado, preencha sua ficha de cuidado por este link: ${linkAgendamento({ ficha: true })}`;
   },
 };
 
@@ -154,6 +165,8 @@ async function entrouComSessao(sessao) {
 }
 
 function abrirApp() {
+  // sem o campo no banco (atualização ainda não rodada), fica a escolha guardada neste celular
+  if ('aparencia' in S.perfil) aplicarAparencia(S.perfil.aparencia, K_APARENCIA);
   montarCasca();
   ligarTempoReal();
   if (!S.rotasLigadas) { addEventListener('hashchange', rotear); S.rotasLigadas = true; }
@@ -165,7 +178,7 @@ const podeFocar = () => navigator.userActivation?.hasBeenActive ?? true;
 
 function telaAuth(conteudo) {
   raiz.innerHTML = `<div class="auth">
-    <div class="auth-marca">${icone('esmalte')}<span>${esc(NOME_APP)}</span></div>
+    <div class="auth-marca">${icone('marca')}<span>${esc(NOME_APP)}</span></div>
     <div class="auth-cartao">${conteudo}</div>
   </div>`;
   if (podeFocar()) raiz.querySelector('input')?.focus();
@@ -221,12 +234,13 @@ function telaNovaSenha() {
 
 function telaBoasVindas() {
   telaAuth(`<h1>Vamos montar sua agenda</h1>
-    <p class="sub">Só três informações e você já pode mandar o link para as clientes.</p>
+    <p class="sub">Poucas informações e você já pode mandar o link para as clientes.</p>
     <form id="f-perfil-novo" class="form" novalidate>
       <label class="campo"><span>Nome do seu studio (ou seu nome profissional)</span><input id="o-nome" required maxlength="80" placeholder="Ex.: Studio Ana Unhas"></label>
       <label class="campo"><span>Seu link de agendamento</span>
         <span class="prefixo"><span>?p=</span><input id="o-slug" required maxlength="40" autocapitalize="off" spellcheck="false"></span>
         <small id="o-slug-msg" class="dica">Use letras, números e hífen.</small></label>
+      <label class="campo"><span>Como você quer ser chamada? <span class="opc">opcional</span></span><input id="o-apelido" maxlength="40" autocomplete="given-name" placeholder="Ex.: Ana"></label>
       <label class="campo"><span>Seu WhatsApp</span><input id="o-whats" inputmode="tel" autocomplete="tel" placeholder="(11) 98765-4321"></label>
       <p class="erro-form" hidden></p>
       <button class="btn largo" type="submit">Começar</button>
@@ -248,25 +262,37 @@ function erroForm(form, texto) {
 async function enviarFormAuth(form) {
   const botao = form.querySelector('[type=submit]');
   erroForm(form, '');
+  limparErros(form);
   const v = (id) => form.querySelector('#' + id)?.value.trim() || '';
+  const c = (id) => form.querySelector('#' + id);
+  const emailCerto = (id) => {
+    if (!v(id)) { erroCampo(c(id)); return false; }
+    if (!/^\S+@\S+\.\S+$/.test(v(id))) { erroCampo(c(id), 'Confira o e-mail.'); return false; }
+    return true;
+  };
+  const senhaCerta = (id) => {
+    if (c(id).value.length >= 6) return true;
+    erroCampo(c(id), c(id).value ? 'A senha precisa ter pelo menos 6 caracteres.' : undefined);
+    return false;
+  };
   try {
     await comCarregando(botao, async () => {
       if (form.id === 'f-login') {
-        if (!v('l-email') || !v('l-senha')) throw Object.assign(new Error('x'), { amigavel: 'Preencha e-mail e senha.' });
+        if (!v('l-email')) return erroCampo(c('l-email'));
+        if (!c('l-senha').value) return erroCampo(c('l-senha'));
         const s = await S.api.entrar(v('l-email'), form.querySelector('#l-senha').value);
         await entrouComSessao(s);
       } else if (form.id === 'f-criar') {
-        if (!/^\S+@\S+\.\S+$/.test(v('c-email'))) throw Object.assign(new Error('x'), { amigavel: 'Digite um e-mail válido.' });
-        if (form.querySelector('#c-senha').value.length < 6) throw Object.assign(new Error('x'), { amigavel: 'A senha precisa ter pelo menos 6 caracteres.' });
+        if (!emailCerto('c-email') || !senhaCerta('c-senha')) return;
         const r = await S.api.criarConta(v('c-email'), form.querySelector('#c-senha').value);
         if (r?.precisaConfirmar) telaLogin('Conta criada! Abra o e-mail que enviamos e toque no link de confirmação. Depois, entre aqui.');
         else { const s = await S.api.sessao(); if (s) await entrouComSessao(s); else telaLogin('Conta criada! Agora é só entrar.'); }
       } else if (form.id === 'f-recuperar') {
-        if (!/^\S+@\S+\.\S+$/.test(v('r-email'))) throw Object.assign(new Error('x'), { amigavel: 'Digite um e-mail válido.' });
+        if (!emailCerto('r-email')) return;
         await S.api.recuperarSenha(v('r-email'));
         telaLogin('Se este e-mail tiver conta, você vai receber um link para criar uma senha nova.');
       } else if (form.id === 'f-nova-senha') {
-        if (form.querySelector('#n-senha').value.length < 6) throw Object.assign(new Error('x'), { amigavel: 'A senha precisa ter pelo menos 6 caracteres.' });
+        if (!senhaCerta('n-senha')) return;
         await S.api.definirNovaSenha(form.querySelector('#n-senha').value);
         S.recuperando = false;
         history.replaceState(null, '', location.pathname);
@@ -275,11 +301,13 @@ async function enviarFormAuth(form) {
         if (s) await entrouComSessao(s); else telaLogin('Senha alterada. Entre com a senha nova.');
       } else if (form.id === 'f-perfil-novo') {
         const nome = v('o-nome'), slug = slugify(v('o-slug')), whats = normalizarTelefone(v('o-whats'));
-        if (nome.length < 2) throw Object.assign(new Error('x'), { amigavel: 'Digite o nome do seu studio.' });
-        if (slug.length < 3) throw Object.assign(new Error('x'), { amigavel: 'O link precisa ter pelo menos 3 letras.' });
-        if (whats && !telefoneValido(whats)) throw Object.assign(new Error('x'), { amigavel: 'Confira o WhatsApp (com DDD).' });
-        if (!(await S.api.slugDisponivel(slug))) throw Object.assign(new Error('x'), { amigavel: 'Este link já está em uso. Tente outro.' });
+        if (nome.length < 2) return erroCampo(c('o-nome'));
+        if (slug.length < 3) return erroCampo(c('o-slug'), slug ? 'O link precisa ter pelo menos 3 letras.' : undefined);
+        if (whats && !telefoneValido(whats)) return erroCampo(c('o-whats'), TEL_INVALIDO);
+        if (!(await S.api.slugDisponivel(slug))) return erroCampo(c('o-slug'), 'Este link já está em uso. Tente outro.');
+        const apelido = v('o-apelido');
         S.perfil = await S.api.salvarPerfil({ nome, slug, whatsapp: whats });
+        if (apelido && 'apelido' in S.perfil) S.perfil = await S.api.salvarPerfil({ apelido });
         location.hash = '#agenda';
         abrirApp();
         setTimeout(() => toast('Tudo pronto! Agora monte sua agenda com os horários disponíveis.', { ms: 6000 }), 400);
@@ -299,13 +327,14 @@ function montarCasca() {
     ${MODO === 'demo' && !emPonte() ? `<div class="faixa-demo">Demonstração com dados de exemplo · <button type="button" class="btn-link" data-acao="resetar-demo">recomeçar</button></div>` : ''}
     <header class="topo">
       <button type="button" class="btn-icone voltar" data-acao="voltar" aria-label="Voltar" hidden>${icone('voltar')}</button>
+      <span class="topo-marca">${icone('marca')}</span>
       <div class="topo-txt"><span class="topo-studio">${esc(S.perfil.nome)}</span><h1 id="titulo">Hoje</h1></div>
       <a class="btn-icone sino" href="#notificacoes" aria-label="Avisos">${icone('sino')}<span class="badge" hidden></span></a>
+      <a class="btn-icone" href="#ajustes" aria-label="Ajustes">${icone('engrenagem')}</a>
     </header>
     <main id="conteudo" class="conteudo" tabindex="-1"></main>
     <nav class="abas" aria-label="Seções do app">
-      ${[['hoje', 'Hoje'], ['agenda', 'Agenda'], ['clientes', 'Clientes'], ['ajustes', 'Ajustes']]
-        .map(([h, t]) => `<a href="#${h}" class="aba" data-aba="${h}">${icone(h)}<span>${t}</span></a>`).join('')}
+      ${ABAS.map((h) => `<a href="#${h}" class="aba" data-aba="${h}">${icone(ICONES_ABAS[h] || h)}<span>${NOMES_ABAS[h]}</span></a>`).join('')}
     </nav>
   </div>`;
   atualizarBadge();
@@ -315,17 +344,19 @@ function rotear() {
   if (!S.perfil || !$('#conteudo')) return;
   fecharTodasFolhas();
   const h = location.hash.slice(1);
-  const m = h.match(/^(cliente|atendimento)-([\w-]+)$/);
+  const m = h.match(/^(cliente|atendimento|ficha)-([\w-]+)$/);
   let nome = m ? m[1] : h, param = m ? m[2] : null;
-  if (!m && !['hoje', 'agenda', 'clientes', 'ajustes', 'notificacoes'].includes(nome)) nome = 'hoje';
+  if (!m && ![...ABAS, 'ajustes', 'aparencia', 'notificacoes'].includes(nome)) nome = 'hoje';
   const detalhe = !ABAS.includes(nome);
+  if (nome === 'aparencia') S.ultimaAba = 'link';
   if (!detalhe) { S.ultimaAba = nome; S.pilha = []; }
   else if (S.hashAtual && S.hashAtual !== '#' + h) {
     // voltou pelo botão do celular? então desempilha em vez de empilhar
     if (S.pilha[S.pilha.length - 1] === '#' + h) S.pilha.pop(); else S.pilha.push(S.hashAtual);
   }
   S.hashAtual = '#' + (detalhe ? h : nome);
-  S.view = nome; S.param = param;
+  S.view = nome; S.param = param; S.ap = null;
+  $('.tela').dataset.view = nome;
   $$('.aba').forEach((a) => {
     const ativa = a.dataset.aba === (detalhe ? S.ultimaAba : nome);
     a.classList.toggle('ativa', ativa);
@@ -342,8 +373,9 @@ function voltar() {
 }
 
 const VIEWS = {
-  hoje: () => vHoje(), agenda: () => vAgenda(), clientes: () => vClientes(), ajustes: () => vAjustes(),
-  notificacoes: () => vNotificacoes(), cliente: (id) => vCliente(id), atendimento: (id) => vAtendimento(id),
+  hoje: () => vHoje(), agenda: () => vAgenda(), clientes: () => vClientes(), fichas: () => vFichas(), link: () => vLink(),
+  aparencia: () => vAparencia(), ajustes: () => vAjustes(), notificacoes: () => vNotificacoes(),
+  cliente: (id) => vCliente(id), atendimento: (id) => vAtendimento(id), ficha: (id) => vFicha(id),
 };
 
 async function renderView({ silencioso = false } = {}) {
@@ -372,7 +404,7 @@ let tAtualizar;
 function agendarAtualizacao() { clearTimeout(tAtualizar); tAtualizar = setTimeout(atualizarSilencioso, 250); }
 function atualizarSilencioso() {
   const c = $('#conteudo');
-  if (S.view === 'ajustes' || !c) return;
+  if (['ajustes', 'aparencia'].includes(S.view) || !c) return;
   const ativo = document.activeElement;
   const digitando = ativo && c.contains(ativo) && /INPUT|TEXTAREA|SELECT/.test(ativo.tagName);
   // texto digitado e ainda não salvo (ex.: anotação da cliente, busca) também não pode sumir
@@ -437,52 +469,101 @@ function tocarAviso() {
 // =====================================================================
 //  HOJE
 // =====================================================================
+const plural = (q, um, varios) => `${q} ${q === 1 ? um : varios}`;
+
+function proximoHTML(a) {
+  const k = chaveDia(a.inicio, tz());
+  const agora = new Date(a.inicio) <= new Date();
+  const al = alertas(a.cliente?.anamnese);
+  const chips = [
+    a.mudanca_saude ? chipAlerta('Avisou mudança na saúde', 'alto') : '',
+    ...al.slice(0, 3).map((x) => chipAlerta(x.rotulo, x.nivel)),
+    al.length > 3 ? `<span class="chip">+${al.length - 3}</span>` : '',
+  ].join('');
+  return `<a class="proximo" href="#atendimento-${esc(a.id)}">
+    <span class="proximo-topo"><span>${agora ? 'Atendimento de agora' : `Próximo horário${k === hojeChave(tz()) ? '' : ` · ${esc(diaAmigavel(k, tz()))}`}`}</span>${pillStatus(a.status)}</span>
+    <span class="proximo-corpo">
+      <span class="proximo-hora">${horaTexto(a.inicio, tz())}</span>
+      <span class="proximo-nome"><strong>${esc(a.cliente?.nome || 'Cliente')}</strong><span>${esc([a.servico, `até ${horaTexto(a.fim, tz())}`].filter(Boolean).join(' · '))}</span></span>
+    </span>
+    ${chips ? `<span class="at-alertas">${chips}</span>` : ''}
+  </a>`;
+}
+
 async function vHoje() {
   const hoje = hojeChave(tz());
   const [ags, horas] = await Promise.all([
     S.api.agendamentos(inicioDia(hoje), inicioDia(somarDias(hoje, 15))),
     S.api.horarios(inicioDia(hoje), inicioDia(somarDias(hoje, 1))),
   ]);
-  const ativos = ags.filter(ATIVO);
+  const ativos = ags.filter(ATIVO).sort((x, y) => x.inicio.localeCompare(y.inicio));
   const deHoje = ativos.filter((a) => chaveDia(a.inicio, tz()) === hoje);
   const ocupados = new Set(ativos.map((a) => a.horario_id));
   const livresHoje = horas.filter((h) => !ocupados.has(h.id) && new Date(h.inicio) > new Date());
   const pendentes = ativos.filter((a) => a.status === 'pendente');
   const semana = ativos.filter((a) => { const k = chaveDia(a.inicio, tz()); return k > hoje && k <= somarDias(hoje, 7); }).length;
-  const proximos = ativos.filter((a) => chaveDia(a.inicio, tz()) > hoje).slice(0, 6);
+  // o próximo atendimento fica em destaque no alto e não se repete nas listas
+  const proximo = ativos.find((a) => a.status === 'confirmado' && new Date(a.fim) > new Date());
+  const seguintes = ativos.filter((a) => chaveDia(a.inicio, tz()) > hoje && a !== proximo).slice(0, 6);
   const itens = [
-    ...deHoje.map((a) => ({ t: a.inicio, html: cardAt(a) })),
+    ...deHoje.filter((a) => a !== proximo).map((a) => ({ t: a.inicio, html: cardAt(a) })),
     ...livresHoje.map((h) => ({ t: h.inicio, html: cardLivre(h) })),
   ].sort((x, y) => x.t.localeCompare(y.t));
-  const n = (q, um, varios) => `<div><strong>${q}</strong><span>${q === 1 ? um : varios}</span></div>`;
+  const nome = (S.perfil.apelido || '').trim();
 
   return {
     titulo: 'Hoje',
     html: `
       <section class="ola">
         <p class="ola-data">${esc(diaLongo(hoje))}</p>
-        <h2>${esc(saudacao(tz()))}!</h2>
-        <div class="ola-nums">
-          ${n(deHoje.length, 'atendimento hoje', 'atendimentos hoje')}
-          ${n(livresHoje.length, 'horário livre hoje', 'horários livres hoje')}
-          ${n(semana, 'nos próximos 7 dias', 'nos próximos 7 dias')}
-        </div>
+        <h2>${esc(saudacao(tz()))}${nome ? `, ${esc(nome)}` : ''}.</h2>
+        <p>Seus horários de hoje</p>
       </section>
+      ${proximo ? proximoHTML(proximo) : ''}
+      <div class="acao-dia">
+        <button type="button" class="btn largo grande" data-acao="novo">${icone('mais')}Novo horário</button>
+        <div class="atalhos">
+          <a class="btn sec" href="#agenda">${icone('agenda')}Ver agenda</a>
+          <button type="button" class="btn sec" data-acao="copiar-link">${icone('copiar')}Copiar meu link</button>
+        </div>
+      </div>
       ${pendentes.length ? `<section class="bloco destaque-pend">
         <h3>${pendentes.length === 1 ? 'Um pedido aguarda' : `${pendentes.length} pedidos aguardam`} sua confirmação</h3>
         <div class="lista">${pendentes.map((a) => cardAt(a, { dia: true })).join('')}</div>
       </section>` : ''}
-      <section class="bloco">
-        <h3>Agenda de hoje</h3>
-        ${itens.length ? `<div class="lista linha-tempo">${itens.map((i) => i.html).join('')}</div>`
-          : vazio('Nenhum atendimento hoje', 'Aproveite para montar os horários dos próximos dias.', '<a class="btn" href="#agenda">Abrir agenda</a>')}
-      </section>
-      <section class="bloco">
+      ${itens.length ? `<section class="bloco" id="bloco-hoje">
+        <h3>${proximo && chaveDia(proximo.inicio, tz()) === hoje ? 'Mais horários de hoje' : 'Agenda de hoje'}</h3>
+        <p class="bloco-sub">${plural(deHoje.length, 'atendimento hoje', 'atendimentos hoje')} · ${plural(livresHoje.length, 'horário livre', 'horários livres')}</p>
+        <div class="lista linha-tempo">${itens.map((i) => i.html).join('')}</div>
+      </section>` : ''}
+      ${!deHoje.length && !livresHoje.length ? vazio('Nenhum horário hoje.', 'Que tal compartilhar seu link para as clientes agendarem?',
+        `<button type="button" class="btn" data-acao="copiar-link">${icone('copiar')}Copiar meu link</button>`) : ''}
+      ${seguintes.length ? `<section class="bloco" id="bloco-proximos">
         <h3>Próximos atendimentos</h3>
-        ${proximos.length ? `<div class="lista">${proximos.map((a) => cardAt(a, { dia: true })).join('')}</div>`
-          : `<p class="vazio-txt">Nenhum atendimento marcado nos próximos dias. <a href="#ajustes">Envie seu link</a> para as clientes.</p>`}
-      </section>`,
+        <p class="bloco-sub">${plural(semana, 'atendimento', 'atendimentos')} nos próximos 7 dias</p>
+        <div class="lista">${seguintes.map((a) => cardAt(a, { dia: true })).join('')}</div>
+      </section>` : ''}`,
   };
+}
+
+/** Botão "+ Novo horário": marcar uma cliente ou abrir um horário livre no link. */
+function folhaNovo() {
+  const f = abrirFolha({
+    titulo: 'Novo horário',
+    classe: 'pequena',
+    corpo: `<div class="opcoes">
+      <button type="button" class="opcao" data-novo="cliente"><span class="op-ic">${icone('usuario')}</span>
+        <span><strong>Marcar uma cliente</strong><small>Escolha a cliente, o dia e a hora</small></span>${icone('dir')}</button>
+      <button type="button" class="opcao" data-novo="livre"><span class="op-ic">${icone('agenda')}</span>
+        <span><strong>Abrir horário livre</strong><small>Fica disponível no seu link</small></span>${icone('dir')}</button>
+    </div>`,
+  });
+  f.el.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-novo]');
+    if (!b) return;
+    f.fechar();
+    if (b.dataset.novo === 'cliente') folhaAgendar(); else folhaNovoHorario();
+  });
 }
 
 // =====================================================================
@@ -724,13 +805,14 @@ function folhaMontarAgenda() {
   tudo();
 }
 
-function folhaNovoHorario(dia) {
+function folhaNovoHorario(diaFixo = null) {
+  const hoje = hojeChave(tz());
   const dur = S.perfil.duracao_padrao || 180;
   const f = abrirFolha({
-    titulo: 'Adicionar horário',
+    titulo: diaFixo ? 'Adicionar horário' : 'Abrir horário livre',
     classe: 'pequena',
     corpo: `<form id="f-horario" class="form" novalidate>
-      <p class="sub">${esc(diaLongo(dia))}</p>
+      ${diaFixo ? `<p class="sub">${esc(diaLongo(diaFixo))}</p>` : `<label class="campo"><span>Dia</span><input type="date" id="h-dia" value="${hoje}" min="${hoje}" required></label>`}
       <div class="duas">
         <label class="campo"><span>Início</span><input type="time" id="h-ini" value="08:00" step="900" required></label>
         <label class="campo"><span>Duração</span><select id="h-dur">${DURACOES.map((m) => `<option value="${m}" ${m === dur ? 'selected' : ''}>${duracaoTexto(m)}</option>`).join('')}</select></label>
@@ -743,8 +825,10 @@ function folhaNovoHorario(dia) {
     e.preventDefault();
     const form = e.currentTarget;
     comCarregando(f.el.querySelector('[type=submit]'), async () => {
+      const dia = diaFixo || form.querySelector('#h-dia').value;
+      if (!dia) return erroCampo(form.querySelector('#h-dia'));
       const ini = paraInstante(dia, form.querySelector('#h-ini').value || '08:00', tz());
-      if (ini <= new Date()) return erroForm(form, 'Esse horário já passou.');
+      if (ini <= new Date()) return erroCampo(form.querySelector('#h-ini'), 'Esse horário já passou. Escolha outro.');
       const fim = new Date(ini.getTime() + (+form.querySelector('#h-dur').value) * 60000);
       try {
         const n = await S.api.criarHorarios([{ inicio: ini.toISOString(), fim: fim.toISOString() }]);
@@ -778,13 +862,25 @@ async function folhaAgendar({ horario = null, cliente = null } = {}) {
   } catch (e) { return toast(mensagemErro(e), { tipo: 'erro' }); }
   const porDia = {};
   livres.forEach((h) => { (porDia[chaveDia(h.inicio, tz())] ||= []).push(h); });
+  const hoje = hojeChave(tz());
+  const dur = S.perfil.duracao_padrao || 180;
   const blocoHorario = horario
     ? `<div class="resumo-linha">${icone('agenda')}<div><strong>${esc(diaLongo(chaveDia(horario.inicio, tz())))}</strong><span>${intervaloTexto(horario.inicio, horario.fim, tz())}</span></div></div>`
-    : `<fieldset class="campo"><legend>Horário</legend>${livres.length
-      ? `<div class="lista-escolha alta">${Object.entries(porDia).map(([k, hs]) => `
+    : `<fieldset class="campo"><legend>Dia e hora</legend>
+        ${livres.length ? `<div class="seg">
+          <input type="radio" class="sr" name="ag-quando" id="ag-q-l" value="livre" checked><label for="ag-q-l">Horários livres</label>
+          <input type="radio" class="sr" name="ag-quando" id="ag-q-o" value="outro"><label for="ag-q-o">Outro horário</label>
+        </div>
+        <div data-quando="livre" class="lista-escolha alta">${Object.entries(porDia).map(([k, hs]) => `
           <p class="grupo-dia">${esc(diaAmigavel(k, tz()))} · ${esc(diaCurto(k))}</p>
-          <div class="pills">${hs.map((h) => `<input type="radio" class="sr" name="ag-horario" id="ag-h-${esc(h.id)}" value="${esc(h.id)}"><label for="ag-h-${esc(h.id)}">${horaTexto(h.inicio, tz())}</label>`).join('')}</div>`).join('')}</div>`
-      : '<p class="vazio-txt">Nenhum horário livre nos próximos dias. Monte sua agenda primeiro.</p>'}</fieldset>`;
+          <div class="pills">${hs.map((h) => `<input type="radio" class="sr" name="ag-horario" id="ag-h-${esc(h.id)}" value="${esc(h.id)}"><label for="ag-h-${esc(h.id)}">${horaTexto(h.inicio, tz())}</label>`).join('')}</div>`).join('')}</div>` : ''}
+        <div data-quando="outro" class="form" ${livres.length ? 'hidden' : ''}>
+          <label class="campo"><span>Dia</span><input type="date" id="ag-dia" value="${hoje}" min="${hoje}"></label>
+          <div class="duas">
+            <label class="campo"><span>Início</span><input type="time" id="ag-ini" value="14:00" step="900"></label>
+            <label class="campo"><span>Duração</span><select id="ag-dur">${DURACOES.map((m) => `<option value="${m}" ${m === dur ? 'selected' : ''}>${duracaoTexto(m)}</option>`).join('')}</select></label>
+          </div>
+        </div></fieldset>`;
   const blocoCliente = cliente
     ? `<div class="resumo-linha">${avatar(cliente.nome, 'p')}<div><strong>${esc(cliente.nome)}</strong><span>${esc(formatarTelefone(cliente.telefone))}</span></div></div>`
     : `<fieldset class="campo"><legend>Cliente</legend>
@@ -827,21 +923,30 @@ async function folhaAgendar({ horario = null, cliente = null } = {}) {
   el.querySelector('#ag-tel')?.addEventListener('input', (e) => { e.target.value = mascaraTelefone(e.target.value); });
   el.addEventListener('change', (e) => {
     if (e.target.name === 'ag-modo') $$('[data-modo]', el).forEach((d) => { d.hidden = d.dataset.modo !== e.target.value; });
+    if (e.target.name === 'ag-quando') $$('[data-quando]', el).forEach((d) => { d.hidden = d.dataset.quando !== e.target.value; });
   });
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     erroForm(form, '');
     comCarregando(el.querySelector('[type=submit]'), async () => {
       try {
-        const hId = horario?.id || form.querySelector('[name=ag-horario]:checked')?.value;
-        if (!hId) return erroForm(form, 'Escolha um horário.');
+        let hId = horario?.id || form.querySelector('[name=ag-horario]:checked')?.value;
+        const outro = !horario && (form.querySelector('[name=ag-quando]:checked')?.value || 'outro') === 'outro';
+        let ini = null;
+        if (outro) {
+          const dia = form.querySelector('#ag-dia').value, hora = form.querySelector('#ag-ini').value;
+          if (!dia) return erroCampo(form.querySelector('#ag-dia'));
+          if (!hora) return erroCampo(form.querySelector('#ag-ini'));
+          ini = paraInstante(dia, hora, tz());
+          if (ini <= new Date()) return erroCampo(form.querySelector('#ag-ini'), 'Esse horário já passou. Escolha outro.');
+        } else if (!hId) return erroForm(form, 'Escolha um horário.');
         let cId = cliente?.id;
         if (!cId) {
           const modo = form.querySelector('[name=ag-modo]:checked')?.value;
           if (modo === 'nova') {
             const nome = form.querySelector('#ag-nome').value.trim(), tel = form.querySelector('#ag-tel').value;
-            if (nome.length < 3) return erroForm(form, 'Digite o nome completo da cliente.');
-            if (!telefoneValido(tel)) return erroForm(form, 'Digite o WhatsApp com DDD.');
+            if (nome.length < 3) return erroCampo(form.querySelector('#ag-nome'), nome ? 'Digite o nome completo da cliente.' : undefined);
+            if (!telefoneValido(tel)) return erroCampo(form.querySelector('#ag-tel'), tel ? TEL_INVALIDO : undefined);
             const nova = await S.api.salvarCliente({ nome, telefone: tel });
             cId = nova.id;
           } else {
@@ -849,10 +954,22 @@ async function folhaAgendar({ horario = null, cliente = null } = {}) {
             if (!cId) return erroForm(form, 'Escolha a cliente.');
           }
         }
-        const a = await S.api.criarAgendamento({
-          cliente_id: cId, horario_id: hId,
-          servico: form.querySelector('#ag-servico').value, observacoes: form.querySelector('#ag-obs').value.trim(),
-        });
+        if (outro) {
+          const fim = new Date(ini.getTime() + (+form.querySelector('#ag-dur').value) * 60000);
+          const n = await S.api.criarHorarios([{ inicio: ini.toISOString(), fim: fim.toISOString() }]);
+          if (!n) return erroCampo(form.querySelector('#ag-ini'), 'Esse horário bate com outro que já existe neste dia.');
+          hId = (await S.api.horarios(ini.toISOString(), fim.toISOString())).find((h) => +new Date(h.inicio) === +ini)?.id;
+        }
+        let a;
+        try {
+          a = await S.api.criarAgendamento({
+            cliente_id: cId, horario_id: hId,
+            servico: form.querySelector('#ag-servico').value, observacoes: form.querySelector('#ag-obs').value.trim(),
+          });
+        } catch (err) {
+          if (outro && hId) await S.api.removerHorarios([hId]).catch(() => {}); // não deixa sobrar um horário livre que ela não pediu
+          throw err;
+        }
         S.clientes = null;
         f.fechar();
         const t = toast(`Agendado: ${a.cliente?.nome || 'cliente'}, ${diaCurto(chaveDia(a.inicio, tz()))} às ${horaTexto(a.inicio, tz())}.`, { ms: 9000 });
@@ -993,15 +1110,15 @@ async function vClientes() {
     </a>`;
   };
   return {
-    titulo: 'Clientes',
+    titulo: 'Suas clientes',
     html: `
       <div class="barra-busca">
-        <label class="busca">${icone('busca')}<input type="search" id="busca-cliente" placeholder="Nome ou telefone" autocomplete="off" aria-label="Buscar cliente"></label>
-        <button type="button" class="btn" data-acao="nova-cliente">${icone('mais')}<span>Nova</span></button>
+        <label class="busca">${icone('busca')}<input type="search" id="busca-cliente" placeholder="Buscar por nome ou telefone" autocomplete="off" aria-label="Buscar cliente"></label>
+        <button type="button" class="btn" data-acao="nova-cliente">${icone('mais')}Nova cliente</button>
       </div>
-      <p class="sub conta-clientes" id="conta-clientes">${clientes.length} cliente${clientes.length === 1 ? '' : 's'}</p>
+      <p class="sub conta-clientes" id="conta-clientes">${clientes.length ? plural(clientes.length, 'cliente', 'clientes') : ''}</p>
       ${clientes.length ? `<div class="lista-clientes cartao" id="lista-clientes">${clientes.map(item).join('')}</div>`
-        : vazio('Nenhuma cliente ainda', 'Quando uma cliente fizer o cadastro pelo seu link, ela aparece aqui com a ficha completa.', '<a class="btn" href="#ajustes">Pegar meu link</a>')}`,
+        : vazio('Você ainda não tem clientes cadastradas.', 'Adicione a primeira ou compartilhe seu link.', `<button type="button" class="btn sec" data-acao="copiar-link">${icone('copiar')}Copiar meu link</button>`)}`,
     montar(el) {
       el.querySelector('#busca-cliente')?.addEventListener('input', (e) => {
         const q = semAcento(e.target.value.trim()), qd = e.target.value.replace(/\D/g, '');
@@ -1016,12 +1133,93 @@ async function vClientes() {
   };
 }
 
+function blocoAlertas(c) {
+  const al = alertas(c.anamnese);
+  return `<section class="cartao ${al.length ? 'alerta-box' : ''}">
+    <h3>${icone('alerta')}Alertas de saúde</h3>
+    ${al.length ? `<div class="alertas-lista">${al.map((x) => `<div class="alerta-item ${x.nivel}"><div><strong>${esc(x.rotulo)}</strong>${x.detalhe ? `<span>${esc(x.detalhe)}</span>` : ''}</div></div>`).join('')}</div>`
+      : temFicha(c.anamnese) ? '<p class="ok-txt">Nenhum alerta na ficha.</p>'
+      : `<p>Ficha de anamnese ainda não preenchida.</p><div class="linha-botoes">${linkZap(c.telefone, msg.ficha(c), 'Enviar link da ficha', 'btn sec')}</div>`}
+  </section>`;
+}
+
+function blocoFicha(c) {
+  const quem = c.consentimento_em ? `Preenchida pela cliente em ${dataBR(chaveDia(c.consentimento_em, tz()))}, com autorização de uso dos dados.` : c.origem === 'app' ? 'Cadastrada por você.' : '';
+  return `<section class="cartao">
+    <div class="titulo-acao"><h3>Ficha de anamnese</h3>
+      <button type="button" class="btn sec mini" data-acao="editar-ficha" data-id="${esc(c.id)}">${icone('editar')}${temFicha(c.anamnese) ? 'Editar' : 'Preencher'}</button></div>
+    ${quem ? `<p class="sub">${quem}</p>` : ''}
+    <div class="ficha">${resumoHTML(c.anamnese)}</div>
+  </section>`;
+}
+
+// =====================================================================
+//  FICHAS
+// =====================================================================
+async function vFichas() {
+  const clientes = await S.api.clientes();
+  S.clientes = clientes;
+  const tipo = (c) => (!temFicha(c.anamnese) ? 'falta' : alertas(c.anamnese).length ? 'alerta' : 'ok');
+  const item = (c) => {
+    const al = alertas(c.anamnese);
+    const linha = tipo(c) === 'falta' ? 'Ainda não preenchida' : al.length ? al.map((x) => x.rotulo).join(', ') : 'Sem alertas de saúde';
+    return `<a class="item-cliente" href="#ficha-${esc(c.id)}" data-tipo="${tipo(c)}" data-busca="${esc(semAcento(c.nome) + ' ' + c.telefone)}">
+      ${avatar(c.nome)}
+      <span class="ic-txt"><strong>${esc(c.nome)}</strong><small>${esc(linha)}</small></span>
+      ${al.length ? `<span class="ic-alerta" aria-label="${plural(al.length, 'alerta', 'alertas')}">${icone('alerta')}${al.length}</span>` : icone('dir')}
+    </a>`;
+  };
+  return {
+    titulo: 'Fichas',
+    html: clientes.length ? `
+      <label class="busca">${icone('busca')}<input type="search" id="busca-ficha" placeholder="Buscar por nome ou telefone" autocomplete="off" aria-label="Buscar ficha"></label>
+      <div class="seg filtro" role="radiogroup" aria-label="Mostrar">
+        ${[['todas', 'Todas'], ['alerta', 'Alertas'], ['falta', 'Pendentes']].map(([v, t], i) => `<input type="radio" class="sr" name="f-tipo" id="f-t-${v}" value="${v}" ${i ? '' : 'checked'}><label for="f-t-${v}">${t}</label>`).join('')}
+      </div>
+      <p class="conta-clientes" id="conta-fichas" aria-live="polite"></p>
+      <div class="lista-clientes cartao" id="lista-fichas">${clientes.map(item).join('')}</div>`
+      : vazio('Nenhuma ficha ainda.', 'Quando uma cliente agendar pelo seu link, a ficha dela aparece aqui.', `<button type="button" class="btn" data-acao="copiar-link">${icone('copiar')}Copiar meu link</button>`),
+    montar(el) {
+      if (!clientes.length) return;
+      const filtrar = () => {
+        const v = el.querySelector('#busca-ficha').value;
+        const q = semAcento(v.trim()), qd = v.replace(/\D/g, '');
+        const so = el.querySelector('[name=f-tipo]:checked').value;
+        let n = 0;
+        $$('.item-cliente', el).forEach((l) => {
+          const ok = (so === 'todas' || l.dataset.tipo === so) && (!q || l.dataset.busca.includes(q) || (qd && l.dataset.busca.includes(qd)));
+          l.hidden = !ok; if (ok) n++;
+        });
+        el.querySelector('#conta-fichas').textContent = n ? plural(n, 'ficha', 'fichas') : 'Nenhuma ficha encontrada.';
+        el.querySelector('#lista-fichas').hidden = !n;
+      };
+      el.querySelector('#busca-ficha').addEventListener('input', filtrar);
+      $$('[name=f-tipo]', el).forEach((r) => r.addEventListener('change', filtrar));
+      filtrar();
+    },
+  };
+}
+
+async function vFicha(id) {
+  const c = await S.api.cliente(id);
+  if (!c) return { titulo: 'Ficha', html: vazio('Ficha não encontrada', 'Ela pode ter sido excluída.') };
+  return {
+    titulo: 'Ficha',
+    html: `
+      <section class="cartao cliente-linha">
+        ${avatar(c.nome)}
+        <div class="cl-txt"><strong>${esc(c.nome)}</strong><span>${esc(formatarTelefone(c.telefone))}${idade(c.nascimento) != null ? ` · ${idade(c.nascimento)} anos` : ''}</span></div>
+        <div class="cl-acoes"><a class="btn sec mini" href="#cliente-${esc(c.id)}">${icone('usuario')}Ver cadastro</a></div>
+      </section>
+      ${blocoAlertas(c)}
+      ${blocoFicha(c)}`,
+  };
+}
+
 async function vCliente(id) {
   const [c, hist] = await Promise.all([S.api.cliente(id), S.api.agendamentosDaCliente(id)]);
   if (!c) return { titulo: 'Cliente', html: vazio('Cliente não encontrada', 'Ela pode ter sido excluída.') };
-  const al = alertas(c.anamnese);
   const anos = idade(c.nascimento);
-  const ficha = temFicha(c.anamnese);
   const linhaHist = (a) => `<a class="hist-item" href="#atendimento-${esc(a.id)}">
       <span><strong>${esc(diaCurto(chaveDia(a.inicio, tz())))}</strong> ${horaTexto(a.inicio, tz())}</span>
       <span class="sub">${esc(a.servico || '')}</span>${pillStatus(a.status)}</a>`;
@@ -1046,11 +1244,7 @@ async function vCliente(id) {
         </div>
       </section>
 
-      <section class="cartao ${al.length ? 'alerta-box' : ''}">
-        <h3>${icone('alerta')}Alertas de saúde</h3>
-        ${al.length ? `<div class="alertas-lista">${al.map((x) => `<div class="alerta-item ${x.nivel}"><div><strong>${esc(x.rotulo)}</strong>${x.detalhe ? `<span>${esc(x.detalhe)}</span>` : ''}</div></div>`).join('')}</div>`
-          : ficha ? '<p class="ok-txt">Nenhum alerta na ficha.</p>' : `<p>Ficha de anamnese ainda não preenchida.</p>${linkZap(c.telefone, msg.ficha(c), 'Enviar link da ficha', 'btn sec')}`}
-      </section>
+      ${blocoAlertas(c)}
 
       <section class="cartao">
         <h3>Suas anotações</h3>
@@ -1059,12 +1253,7 @@ async function vCliente(id) {
         <button type="button" class="btn sec mini" data-acao="salvar-obs" data-id="${esc(c.id)}" id="btn-obs" disabled>Salvar anotação</button>
       </section>
 
-      <section class="cartao">
-        <div class="titulo-acao"><h3>Ficha de anamnese</h3>
-          <button type="button" class="btn sec mini" data-acao="editar-ficha" data-id="${esc(c.id)}">${icone('editar')}${ficha ? 'Editar' : 'Preencher'}</button></div>
-        <p class="sub">${c.consentimento_em ? `Preenchida pela cliente em ${dataBR(chaveDia(c.consentimento_em, tz()))}, com autorização de uso dos dados.` : c.origem === 'app' ? 'Cadastrada por você.' : ''}</p>
-        <div class="ficha">${resumoHTML(c.anamnese)}</div>
-      </section>
+      ${blocoFicha(c)}
 
       <section class="cartao">
         <h3>Histórico</h3>
@@ -1110,8 +1299,8 @@ function folhaCliente(c = null) {
     erroForm(form, '');
     comCarregando(f.el.querySelector('[type=submit]'), async () => {
       const v = (id) => form.querySelector('#' + id).value.trim();
-      if (v('cl-nome').length < 3) return erroForm(form, 'Digite o nome completo.');
-      if (!telefoneValido(v('cl-tel'))) return erroForm(form, 'Digite o WhatsApp com DDD.');
+      if (v('cl-nome').length < 3) return erroCampo(form.querySelector('#cl-nome'), v('cl-nome') ? 'Digite o nome completo.' : undefined);
+      if (!telefoneValido(v('cl-tel'))) return erroCampo(form.querySelector('#cl-tel'), v('cl-tel') ? TEL_INVALIDO : undefined);
       try {
         const salvo = await S.api.salvarCliente({
           ...(c || {}), id: c?.id, nome: v('cl-nome'), telefone: v('cl-tel'), nascimento: v('cl-nasc') || null,
@@ -1201,6 +1390,136 @@ async function vNotificacoes() {
 }
 
 // =====================================================================
+//  MEU LINK
+// =====================================================================
+const temAparencia = () => MODO === 'demo' || 'aparencia' in S.perfil;
+const aparenciaAtual = () => normalizarAparencia(S.perfil.aparencia ?? guardada(K_APARENCIA));
+
+function ajustarMinis(el) {
+  const medir = () => $$('.mini', el).forEach((m) => m.style.setProperty('--esc', m.clientWidth / 360));
+  medir();
+  new ResizeObserver(medir).observe(el);
+}
+
+function vLink() {
+  const link = linkAgendamento();
+  const ap = aparenciaAtual();
+  const msgLink = `Oi! Agora você pode agendar seu horário comigo por este link: ${link}\nNa primeira vez, você preenche uma ficha rápida. Depois, é só escolher o dia. 🤍`;
+  return {
+    titulo: 'Meu link',
+    html: `
+      <section class="cartao link-cartao">
+        <h3>Seu link de agendamento</h3>
+        <p class="sub">Mande para as clientes. Elas preenchem a ficha uma única vez e escolhem um dos horários que você liberou.</p>
+        <div class="link-box"><code id="link-ag">${esc(link)}</code></div>
+        <div class="linha-botoes">
+          <button type="button" class="btn" data-acao="copiar-link">${icone('copiar')}Copiar link</button>
+          <a class="btn sec" href="${esc('https://wa.me/?text=' + encodeURIComponent(msgLink))}" target="_blank" rel="noopener">${icone('whats')}Enviar no WhatsApp</a>
+          ${emPonte() ? '' : `<a class="btn sec" href="${esc(link)}" target="_blank" rel="noopener">${icone('olho')}Abrir site</a>`}
+        </div>
+        ${emPonte() ? '<p class="dica">Na demonstração, o site da cliente está aberto ao lado.</p>' : ''}
+      </section>
+      <section class="cartao estilo-atual">
+        <div class="mini tema" ${atributosTema(ap)}>${siteExemploHTML(S.perfil, ap.estilo)}</div>
+        <div>
+          <h3>Aparência</h3>
+          <p class="sub">Layout ${esc(nomeDe(ESTILOS, ap.estilo))}, em ${esc(nomeDe(CORES, ap.cores).toLowerCase())}.</p>
+          <a class="btn" href="#aparencia">Mudar o estilo</a>
+        </div>
+      </section>`,
+    montar: ajustarMinis,
+  };
+}
+
+// =====================================================================
+//  APARÊNCIA (6 layouts, 8 cores, 8 letras)
+// =====================================================================
+function vAparencia() {
+  S.ap ||= aparenciaAtual();
+  const ap = S.ap;
+  LETRAS.forEach((l) => carregarLetras(l.id)); // as amostras aparecem na letra de verdade
+  const marcado = `<span class="marcado">${icone('check')}</span>`;
+  const radio = (grupo, id) => `<input type="radio" class="sr" name="ap-${grupo}" value="${id}" ${ap[grupo] === id ? 'checked' : ''}>`;
+  return {
+    titulo: 'Aparência',
+    html: `
+      <div class="ap-intro">
+        <h2>Escolha o estilo do seu link</h2>
+        <p>São 6 layouts prontos. Sua escolha vale para o link que suas clientes abrem.</p>
+        <p class="sub">As cores e as letras também mudam no seu app.</p>
+      </div>
+      ${temAparencia() ? '' : '<p class="aviso">Falta um passo para o estilo aparecer no link das clientes: rodar o arquivo “atualizacao-aparencia.sql” no Supabase. Até lá, a escolha vale só neste celular.</p>'}
+      <div class="grade-estilos" role="radiogroup" aria-label="Layout">
+        ${ESTILOS.map((e) => {
+          const a = ap.estilo === e.id ? ap : { estilo: e.id, cores: e.cores, letras: e.letras };
+          return `<label class="op-ap">${radio('estilo', e.id)}${marcado}
+            <div class="mini tema" ${atributosTema(a)}>${siteExemploHTML(S.perfil, e.id)}</div>
+            <span><strong>${esc(e.nome)}</strong><small>${esc(e.texto)}</small></span></label>`;
+        }).join('')}
+      </div>
+      <section class="bloco"><h3>Cores</h3>
+        <div class="grade-cores" role="radiogroup" aria-label="Cores">
+          ${CORES.map((c) => `<label class="op-ap">${radio('cores', c.id)}${marcado}
+            <span class="amostra-cores" data-cores="${c.id}"><i></i><i></i><i></i><i></i><i></i></span>
+            <span><strong>${esc(c.nome)}</strong></span></label>`).join('')}
+        </div>
+      </section>
+      <section class="bloco"><h3>Letras</h3>
+        <div class="grade-letras" role="radiogroup" aria-label="Letras">
+          ${LETRAS.map((l) => `<label class="op-ap">${radio('letras', l.id)}${marcado}
+            <span class="amostra-letra" data-letras="${l.id}"><b>${esc(l.nome)}</b><i>Seu horário de cuidado</i></span>
+            <span><small>${esc(l.par)}</small></span></label>`).join('')}
+        </div>
+      </section>
+      <div class="ap-barra">
+        <button type="button" class="btn sec" data-acao="ver-previa">${icone('olho')}Ver prévia</button>
+        <button type="button" class="btn" data-acao="usar-estilo">Usar este estilo</button>
+      </div>`,
+    montar(el) {
+      ajustarMinis(el);
+      const pintar = () => $$('.grade-estilos .op-ap', el).forEach((o) => {
+        const e = ESTILOS.find((x) => x.id === o.querySelector('input').value);
+        const usa = e.id === S.ap.estilo ? S.ap : e;
+        Object.assign(o.querySelector('.mini').dataset, { cores: usa.cores, letras: usa.letras });
+      });
+      el.addEventListener('change', (ev) => {
+        const m = /^ap-(estilo|cores|letras)$/.exec(ev.target.name || '');
+        if (!m) return;
+        if (m[1] === 'estilo') {
+          // cada layout já traz a cor e a letra que mais combinam; dá para trocar depois
+          const e = ESTILOS.find((x) => x.id === ev.target.value);
+          S.ap = { estilo: e.id, cores: e.cores, letras: e.letras };
+          ['cores', 'letras'].forEach((g) => { el.querySelector(`[name=ap-${g}][value="${S.ap[g]}"]`).checked = true; });
+        } else S.ap = { ...S.ap, [m[1]]: ev.target.value };
+        pintar();
+      });
+    },
+  };
+}
+
+function folhaPrevia() {
+  abrirFolha({
+    titulo: 'Prévia do seu link',
+    classe: 'previa-folha',
+    corpo: `<div class="previa-site tema" ${atributosTema(S.ap)}>${siteExemploHTML(S.perfil, S.ap.estilo)}</div>`,
+    rodape: `<button type="button" class="btn sec" data-fechar>Voltar</button>
+      <button type="button" class="btn" data-acao="usar-estilo">Usar este estilo</button>`,
+  });
+}
+
+async function usarEstilo(botao) {
+  if (!S.ap) return;
+  await comCarregando(botao, async () => {
+    try {
+      if (temAparencia()) S.perfil = await S.api.salvarPerfil({ aparencia: S.ap });
+      aplicarAparencia(S.ap, K_APARENCIA);
+      fecharTodasFolhas();
+      toast(temAparencia() ? 'Pronto! Seu link já está com o novo estilo.' : 'Estilo aplicado neste celular. Para valer no link, falta a atualização do banco.', { ms: 6000 });
+    } catch (e) { toast(mensagemErro(e), { tipo: 'erro' }); }
+  });
+}
+
+// =====================================================================
 //  AJUSTES
 // =====================================================================
 const suportaPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -1253,7 +1572,6 @@ addEventListener('beforeinstallprompt', (e) => {
 
 async function vAjustes() {
   const p = S.perfil;
-  const link = linkAgendamento();
   const push = await estadoPush();
   const textoPush = {
     demo: 'Na demonstração, os avisos chegam aqui no app na hora (com som e um aviso no topo). No app instalado, chegam também como notificação no celular, mesmo com o app fechado.',
@@ -1264,22 +1582,9 @@ async function vAjustes() {
     inativo: 'Receba um aviso no celular quando uma cliente agendar ou cancelar, mesmo com o app fechado.',
     ativo: 'Notificações ativadas neste celular.',
   }[push];
-  const msgLink = `Oi! Agora você pode agendar seu horário comigo pelo link: ${link}\nNo primeiro acesso você preenche uma fichinha rápida (só uma vez).`;
   return {
     titulo: 'Ajustes',
     html: `
-      <section class="cartao link-cartao">
-        <h3>${icone('link')}Seu link de agendamento</h3>
-        <p class="sub">Mande para as clientes. Elas fazem o cadastro com a ficha uma única vez e escolhem um dos horários que você liberou.</p>
-        <div class="link-box"><code id="link-ag">${esc(link)}</code></div>
-        <div class="linha-botoes">
-          <button type="button" class="btn" data-acao="copiar-link">${icone('copiar')}Copiar link</button>
-          <a class="btn sec" href="${esc('https://wa.me/?text=' + encodeURIComponent(msgLink))}" target="_blank" rel="noopener">${icone('whats')}Enviar no WhatsApp</a>
-          ${emPonte() ? '' : `<a class="btn sec" href="${esc(link)}" target="_blank" rel="noopener">Abrir site</a>`}
-        </div>
-        ${emPonte() ? '<p class="dica">Na demonstração, o site da cliente está aberto ao lado.</p>' : ''}
-      </section>
-
       <section class="cartao">
         <h3>${icone('sino')}Notificações no celular</h3>
         <p class="sub">${esc(textoPush)}</p>
@@ -1299,6 +1604,7 @@ async function vAjustes() {
       <form id="f-ajustes" class="form" novalidate>
         <section class="cartao">
           <h3>${icone('usuario')}Seu perfil</h3>
+          ${MODO === 'demo' || 'apelido' in p ? `<label class="campo"><span>Seu nome <span class="opc">aparece na saudação</span></span><input id="aj-apelido" maxlength="40" value="${esc(p.apelido || '')}" autocomplete="given-name"></label>` : ''}
           <label class="campo"><span>Nome do studio</span><input id="aj-nome" maxlength="80" value="${esc(p.nome)}" required></label>
           <label class="campo"><span>Link (o final do endereço)</span>
             <span class="prefixo"><span>?p=</span><input id="aj-slug" maxlength="40" value="${esc(p.slug)}" autocapitalize="off" spellcheck="false" ${MODO === 'demo' ? 'readonly' : ''}></span>
@@ -1323,7 +1629,7 @@ async function vAjustes() {
         </section>
 
         <section class="cartao">
-          <h3>${icone('esmalte')}Serviços oferecidos</h3>
+          <h3>${icone('marca')}Serviços oferecidos</h3>
           <p class="sub">A cliente escolhe um deles ao agendar.</p>
           <div class="chips-edit" id="aj-servicos">${(p.servicos || []).map((s) => `<span class="chip-x" data-serv="${esc(s)}">${esc(s)}<button type="button" data-acao="rm-servico" aria-label="Remover ${esc(s)}">${icone('x')}</button></span>`).join('')}</div>
           <div class="linha-add"><input id="aj-novo-serv" maxlength="60" placeholder="Novo serviço" aria-label="Novo serviço"><button type="button" class="btn sec" data-acao="add-servico">${icone('mais')}Adicionar</button></div>
@@ -1359,6 +1665,7 @@ async function vAjustes() {
 
 async function salvarAjustes(form) {
   erroForm(form, '');
+  limparErros(form);
   const v = (id) => form.querySelector('#' + id).value.trim();
   const dados = {
     nome: v('aj-nome'), whatsapp: normalizarTelefone(v('aj-whats')), endereco: v('aj-end'), bio: v('aj-bio'),
@@ -1366,11 +1673,12 @@ async function salvarAjustes(form) {
     confirmacao_automatica: form.querySelector('#aj-auto').checked,
     servicos: $$('#aj-servicos [data-serv]', form).map((s) => s.dataset.serv),
   };
+  if (form.querySelector('#aj-apelido')) dados.apelido = v('aj-apelido');
   if (MODO !== 'demo') dados.slug = slugify(v('aj-slug'));
-  if (dados.nome.length < 2) return erroForm(form, 'Digite o nome do studio.');
-  if (dados.whatsapp && !telefoneValido(dados.whatsapp)) return erroForm(form, 'Confira o WhatsApp (com DDD).');
+  if (dados.nome.length < 2) return erroCampo(form.querySelector('#aj-nome'));
+  if (dados.whatsapp && !telefoneValido(dados.whatsapp)) return erroCampo(form.querySelector('#aj-whats'), TEL_INVALIDO);
   if (dados.slug !== undefined && dados.slug !== S.perfil.slug) {
-    if (dados.slug.length < 3 || !(await S.api.slugDisponivel(dados.slug))) return erroForm(form, 'Este link não está disponível.');
+    if (dados.slug.length < 3 || !(await S.api.slugDisponivel(dados.slug))) return erroCampo(form.querySelector('#aj-slug'), 'Este link não está disponível.');
   }
   await comCarregando(form.querySelector('[type=submit]'), async () => {
     try {
@@ -1405,6 +1713,9 @@ document.addEventListener('click', async (e) => {
     case 'tela-recuperar': return telaRecuperar();
     case 'mes-ant': return mudarMes(-1);
     case 'mes-prox': return mudarMes(1);
+    case 'novo': return folhaNovo();
+    case 'ver-previa': return folhaPrevia();
+    case 'usar-estilo': return usarEstilo(el);
     case 'montar-agenda': return folhaMontarAgenda();
     case 'novo-horario': return folhaNovoHorario(el.dataset.dia);
     case 'liberar-dia': {
@@ -1451,6 +1762,8 @@ document.addEventListener('click', async (e) => {
       const link = linkAgendamento();
       try { await navigator.clipboard.writeText(link); toast('Link copiado! Cole na conversa com a cliente.'); }
       catch {
+        // o navegador não deixou copiar sozinho: mostra o link selecionado
+        if (!$('#link-ag')) abrirFolha({ titulo: 'Seu link', classe: 'pequena', corpo: `<div class="link-box"><code id="link-ag">${esc(link)}</code></div>` });
         const r = document.createRange(); r.selectNodeContents($('#link-ag'));
         const s = getSelection(); s.removeAllRanges(); s.addRange(r);
         toast('Selecionei o link: toque em Copiar.');
@@ -1491,6 +1804,7 @@ document.addEventListener('click', async (e) => {
       await S.api.resetarDemo?.();
       S.perfil = await S.api.meuPerfil();
       S.clientes = null; S.mes = null; S.dia = null;
+      aplicarAparencia(S.perfil.aparencia, K_APARENCIA);
       montarCasca(); contarNaoLidas(); location.hash = '#hoje'; rotear();
       toast('Dados de exemplo restaurados.');
       return;

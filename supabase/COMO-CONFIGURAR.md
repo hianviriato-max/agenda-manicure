@@ -30,6 +30,8 @@ Você vai precisar de uns 20 minutos. Não precisa saber programar: é copiar e 
 
 Quando sair uma versão nova do `schema.sql`, é só repetir este passo: os dados que já existem ficam guardados.
 
+**Para ligar a tela Aparência num banco que já estava funcionando**, basta colar o arquivo `supabase/atualizacao-aparencia.sql` (bem mais curto) e clicar em **Run**. O resultado esperado é **Success. No rows returned**.
+
 ## 3. Configurar o login da manicure
 
 No menu da esquerda, clique em **Authentication**.

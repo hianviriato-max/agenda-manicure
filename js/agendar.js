@@ -1,23 +1,29 @@
-// Site de agendamento da cliente: cadastro único com ficha de anamnese,
-// escolha do horário entre os que a manicure liberou e confirmação.
+// Site de agendamento da cliente, em 3 passos: serviço, dia e hora, seus dados.
+// Na primeira vez, "seus dados" inclui o cadastro com a ficha de anamnese (uma vez só).
 import { carregarApi, MODO, CONFIG, mensagemErro, avisarDemo } from './api.js';
-import { $, $$, icone, toast, confirmar, comCarregando, carregandoHTML, calendarioHTML } from './ui.js';
+import { $, icone, toast, confirmar, comCarregando, carregandoHTML, calendarioHTML, erroCampo, limparErros } from './ui.js';
 import {
-  esc, FUSO_PADRAO, pad, hojeChave, chaveDia, horaTexto, paraInstante, somarDias, diaLongo, diaAmigavel,
+  esc, FUSO_PADRAO, pad, hojeChave, chaveDia, horaTexto, paraInstante, somarDias, diaSemana, diaLongo, diaAmigavel,
   intervaloTexto, duracaoTexto, formatarTelefone, mascaraTelefone, mascaraData, linkWhatsApp, primeiroNome,
   telefoneValido, normalizarTelefone, lerData,
 } from './util.js';
 import { SECOES, formHTML, ligarForm, lerForm, marcarFaltando } from './anamnese.js';
+import { aplicarAparencia, aplicarGuardada, normalizarAparencia, topoSiteHTML, passosHTML } from './tema.js';
 
 const raiz = document.getElementById('raiz');
 const params = new URLSearchParams(location.search);
 const SLUG = (params.get('p') || CONFIG.SLUG_PADRAO || (MODO === 'demo' ? 'demo' : '')).trim().toLowerCase();
 const K_TOKEN = `am-cliente-${SLUG}`;
 const K_RASCUNHO = `am-rascunho-${SLUG}`;
+const K_FICHA = `am-ficha-${SLUG}`; // só existe se a cliente tocar em "Salvar e continuar depois"
+const K_APARENCIA = `am-aparencia-${SLUG}`;
+const GUARDAR_FICHA_MS = 7 * 864e5;
+const TEL_INVALIDO = 'Confira o telefone, com DDD.';
+aplicarGuardada(K_APARENCIA);
 const S = {
   api: null, perfil: null, token: null, sessao: null,
-  livres: [], mes: null, dia: null, escolhido: null, recemCadastrada: false,
-  cad: { passo: 1, dados: {}, anamnese: {} }, memoria: {},
+  servico: '', livres: [], mes: null, dia: null, escolhido: null, recemCadastrada: false,
+  cad: { passo: 1, dados: {}, anamnese: {} }, fichaGuardada: false, memoria: {},
 };
 const tz = () => S.perfil?.fuso || FUSO_PADRAO;
 const PASSOS = [{ id: 'dados', titulo: 'Seus dados' }, ...SECOES.map((s) => ({ id: s.id, titulo: s.titulo }))];
@@ -29,6 +35,15 @@ const loja = (tipo) => ({
   del(k) { try { window[tipo].removeItem(k); } catch { delete S.memoria[tipo + k]; } },
 });
 const local = loja('localStorage'), sessao = loja('sessionStorage');
+
+// passos do agendamento (sem serviços cadastrados, o primeiro não aparece)
+const temServicos = () => (S.perfil.servicos || []).length > 0;
+const passos = (qual) => {
+  const nomes = [...(temServicos() ? ['Serviço'] : []), 'Dia e hora', 'Seus dados'];
+  return passosHTML(nomes, nomes.indexOf(qual) + 1);
+};
+/** "no sábado, 26 de dezembro" / "na terça-feira, 22 de dezembro" */
+const naData = (k) => `${[0, 6].includes(diaSemana(k)) ? 'no' : 'na'} ${diaLongo(k)}`;
 
 // =====================================================================
 async function iniciar() {
@@ -43,11 +58,31 @@ async function iniciar() {
   }
   if (!S.perfil) return telaErro('Agenda não encontrada', 'Confira se o link está completo ou peça um novo para a sua manicure.');
   document.title = `Agendar horário · ${S.perfil.nome}`;
-  try { S.cad = { ...S.cad, ...JSON.parse(sessao.get(K_RASCUNHO) || '{}') }; } catch { /* rascunho inválido */ }
+  lerRascunho();
   montarCasca();
+  if (MODO === 'demo') S.api.aoMudarAgenda(atualizarTopo); // a prévia ao lado muda na hora quando a manicure troca o estilo
   S.token = local.get(K_TOKEN);
   if (S.token) await carregarSessao();
+  // a manicure mandou o link só para preencher a ficha (?ficha=1)
+  if (!S.sessao && params.has('ficha')) return telaCadastro();
   telaInicio();
+}
+
+function lerRascunho() {
+  try {
+    const g = JSON.parse(local.get(K_FICHA) || 'null');
+    if (g && Date.now() - g.em < GUARDAR_FICHA_MS) { S.cad = { ...S.cad, ...g.cad }; S.servico = g.servico || ''; S.fichaGuardada = true; }
+    else if (g) local.del(K_FICHA);
+    S.cad = { ...S.cad, ...JSON.parse(sessao.get(K_RASCUNHO) || '{}') };
+  } catch { /* rascunho inválido */ }
+}
+
+async function atualizarTopo() {
+  const p = await S.api.perfilPublico(SLUG).catch(() => null);
+  if (!p || JSON.stringify(p) === JSON.stringify(S.perfil)) return;
+  S.perfil = p;
+  $('.site-topo').outerHTML = topoSiteHTML(p);
+  aplicarAparencia(p.aparencia, K_APARENCIA);
 }
 
 async function carregarSessao() {
@@ -58,39 +93,32 @@ async function carregarSessao() {
 }
 
 function telaErro(titulo, texto) {
-  raiz.innerHTML = `<div class="site"><header class="site-topo"><div class="site-topo-in"><span class="site-marca">${icone('esmalte')}</span><h1>${esc(titulo)}</h1><p class="site-bio">${esc(texto)}</p></div></header></div>`;
+  const { estilo } = normalizarAparencia(S.perfil?.aparencia);
+  raiz.innerHTML = `<div class="site" data-estilo="${estilo}"><header class="site-topo"><div class="site-topo-in"><span class="site-marca">${icone('marca')}</span><div class="site-nome"><h1>${esc(titulo)}</h1><p class="site-bio">${esc(texto)}</p></div></div></header></div>`;
 }
 
 function montarCasca() {
   const p = S.perfil;
   const zap = linkWhatsApp(p.whatsapp, 'Oi! Vim pelo site de agendamento.');
   raiz.innerHTML = `<div class="site">
-    <header class="site-topo">
-      <div class="site-topo-in">
-        <span class="site-marca">${icone('esmalte')}</span>
-        <p class="site-pre">Agendamento online</p>
-        <h1>${esc(p.nome)}</h1>
-        ${p.bio ? `<p class="site-bio">${esc(p.bio)}</p>` : ''}
-        <p class="site-info">
-          ${p.endereco ? `<span>${icone('pin')}${esc(p.endereco)}</span>` : ''}
-          <span>${icone('hoje')}Atendimentos de ${esc(duracaoTexto(p.duracao_padrao || 180))}</span>
-        </p>
-      </div>
-    </header>
+    ${topoSiteHTML(p)}
     <main class="site-corpo" id="corpo" tabindex="-1"></main>
     <footer class="site-rodape">
       ${zap ? `<a href="${esc(zap)}" target="_blank" rel="noopener">${icone('whats')}Dúvidas? Fale com a manicure: ${esc(formatarTelefone(p.whatsapp))}</a>` : ''}
       <p>Seus dados ficam guardados com segurança e só a manicure tem acesso.</p>
     </footer>
   </div>`;
+  if (p.aparencia) aplicarAparencia(p.aparencia, K_APARENCIA); else aplicarAparencia({});
 }
 
-function mostrar(html, foco = true) {
+/** inicio = primeira tela (apresentação inteira no topo); nos passos seguintes o topo encolhe. */
+function mostrar(html, { foco = true, inicio = false } = {}) {
   const c = $('#corpo');
   c.innerHTML = html;
+  $('.site').classList.toggle('andando', !inicio);
   if (foco) {
     c.focus({ preventScroll: true });
-    (c.querySelector('h2') || c).scrollIntoView({ block: 'start', behavior: 'smooth' });
+    c.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 }
 
@@ -103,27 +131,52 @@ function erroForm(form, texto) {
 // =====================================================================
 //  INÍCIO
 // =====================================================================
-function telaInicio() {
+function telaInicio(foco = false) {
+  S.escolhido = null;
   if (S.sessao) return telaMeusHorarios();
-  const dica = MODO === 'demo' ? `<p class="dica-demo">Demonstração: faça um cadastro de teste e agende. O aviso chega no app da manicure na hora.</p>` : '';
+  if (temServicos()) return telaServico(foco);
+  telaAgendar();
+}
+
+function fichaGuardadaHTML() {
+  if (!S.fichaGuardada || S.sessao) return '';
+  return `<div class="ficha-guardada">
+    <p>Você começou sua ficha neste celular.</p>
+    <button type="button" class="btn" data-acao="cadastro">Continuar ficha</button>
+    <button type="button" class="btn-link" data-acao="apagar-ficha">Apagar</button>
+  </div>`;
+}
+
+// ---------- passo 1: serviço ----------
+function telaServico(foco = true) {
+  const servicos = S.perfil.servicos;
   mostrar(`
-    <section class="cartao boas-vindas">
+    <section class="cartao" id="passo-servico">
+      ${fichaGuardadaHTML()}
+      ${passos('Serviço')}
       <h2>Agende seu horário</h2>
-      <p class="sub">No primeiro acesso você preenche uma ficha rápida sobre sua saúde e suas unhas. É só uma vez: nas próximas, é só escolher o horário.</p>
-      <div class="opcoes">
-        <button type="button" class="opcao principal" data-acao="cadastro">
-          <span class="op-ic">${icone('usuario')}</span>
-          <span><strong>É minha primeira vez</strong><small>Fazer cadastro e ficha (cerca de 3 minutos)</small></span>
-          ${icone('dir')}
-        </button>
-        <button type="button" class="opcao" data-acao="entrar">
-          <span class="op-ic">${icone('agenda')}</span>
-          <span><strong>Já tenho cadastro</strong><small>Entrar com telefone e data de nascimento</small></span>
-          ${icone('dir')}
-        </button>
-      </div>
-      ${dica}
-    </section>`, false);
+      <p class="sub">Qual serviço você quer fazer?</p>
+      <form id="f-servico" class="form" novalidate>
+        <div class="lista-serv" role="radiogroup" aria-label="Serviço">
+          ${servicos.map((s) => `<label class="serv"><input type="radio" name="servico" value="${esc(s)}" ${s === S.servico ? 'checked' : ''}>${esc(s)}</label>`).join('')}
+        </div>
+        <p class="erro-form" hidden></p>
+        <div class="nav-passos">
+          ${S.sessao ? '<button type="button" class="btn sec" data-acao="inicio">Voltar</button>' : ''}
+          <button type="submit" class="btn">Continuar</button>
+        </div>
+      </form>
+      ${S.sessao ? '' : '<p class="nao-sou">Já tem horário marcado? <button type="button" class="btn-link" data-acao="entrar">Ver meus horários</button></p>'}
+      ${MODO === 'demo' && !S.sessao ? '<p class="dica-demo">Demonstração: agende um horário de teste. O aviso chega no app da manicure na hora.</p>' : ''}
+    </section>`, { foco, inicio: !S.sessao });
+  const form = $('#f-servico');
+  form.addEventListener('change', () => erroForm(form, ''));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    S.servico = form.querySelector('[name=servico]:checked')?.value || '';
+    if (!S.servico) return erroForm(form, 'Escolha um serviço para continuar.');
+    telaAgendar();
+  });
 }
 
 function telaMeusHorarios() {
@@ -148,9 +201,9 @@ function telaMeusHorarios() {
       <h2>Olá, ${esc(primeiroNome(S.sessao.nome))}!</h2>
       ${futuros.length ? `<p class="sub">Seus próximos horários:</p><ul class="meus-horarios">${futuros.map(item).join('')}</ul>`
         : '<p class="sub">Você não tem horários marcados.</p>'}
-      <button type="button" class="btn largo" data-acao="agendar">${icone('agenda')}Agendar ${futuros.length ? 'outro' : 'um'} horário</button>
+      <button type="button" class="btn largo" data-acao="novo">${icone('agenda')}Agendar ${futuros.length ? 'outro' : 'um'} horário</button>
       <p class="nao-sou">Não é ${esc(primeiroNome(S.sessao.nome))}? <button type="button" class="btn-link" data-acao="sair">Entrar com outro cadastro</button></p>
-    </section>`, false);
+    </section>`, { foco: false, inicio: true });
 }
 
 // =====================================================================
@@ -159,16 +212,18 @@ function telaMeusHorarios() {
 function telaEntrar(telefone = '', aviso = '') {
   mostrar(`
     <section class="cartao">
-      <button type="button" class="btn-link voltar-link" data-acao="inicio">${icone('esq')}Voltar</button>
-      <h2>Entrar</h2>
-      <p class="sub">Use o WhatsApp e a data de nascimento que você informou no cadastro.</p>
+      <h2>Que bom te ver de novo</h2>
+      <p class="sub">Entre com o WhatsApp e a data de nascimento do seu cadastro.</p>
       ${aviso ? `<p class="aviso">${esc(aviso)}</p>` : ''}
       <form id="f-entrar" class="form" novalidate>
         <label class="campo"><span>WhatsApp</span><input id="e-tel" inputmode="tel" autocomplete="tel" placeholder="(11) 98765-4321" value="${esc(mascaraTelefone(telefone))}"></label>
         <label class="campo"><span>Data de nascimento</span><input id="e-nasc" inputmode="numeric" autocomplete="bday" placeholder="DD/MM/AAAA" maxlength="10"></label>
         ${MODO === 'demo' ? '<p class="dica-demo">Na demonstração, experimente (11) 95555-0101 e 12/03/1988.</p>' : ''}
         <p class="erro-form" hidden></p>
-        <button type="submit" class="btn largo">Entrar</button>
+        <div class="nav-passos">
+          <button type="button" class="btn sec" data-acao="${S.escolhido ? 'cadastro' : 'inicio'}">Voltar</button>
+          <button type="submit" class="btn">Continuar</button>
+        </div>
       </form>
       <p class="nao-sou">Ainda não tem cadastro? <button type="button" class="btn-link" data-acao="cadastro">Fazer agora</button></p>
     </section>`);
@@ -179,17 +234,19 @@ function telaEntrar(telefone = '', aviso = '') {
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     erroForm(form, '');
-    const tel = form.querySelector('#e-tel').value, nasc = lerData(form.querySelector('#e-nasc').value);
-    if (!telefoneValido(tel)) return erroForm(form, 'Digite o WhatsApp com DDD.');
-    if (!nasc) return erroForm(form, 'Digite a data de nascimento no formato DD/MM/AAAA.');
+    limparErros(form);
+    const cTel = form.querySelector('#e-tel'), cNasc = form.querySelector('#e-nasc');
+    const tel = cTel.value, nasc = lerData(cNasc.value);
+    if (!telefoneValido(tel)) return erroCampo(cTel, tel ? TEL_INVALIDO : undefined);
+    if (!nasc) return erroCampo(cNasc, cNasc.value ? 'Confira a data, no formato DD/MM/AAAA.' : undefined);
     comCarregando(form.querySelector('[type=submit]'), async () => {
       try {
         const r = await S.api.identificarCliente(SLUG, tel, nasc);
         entrouCom(r.token);
         S.recemCadastrada = false; // quem entra com cadastro antigo responde se algo mudou na saúde
+        apagarRascunho(); // já tem cadastro: não deixa respostas de saúde no aparelho
         await carregarSessao();
-        toast(`Que bom te ver, ${primeiroNome(r.nome)}!`);
-        telaAgendar();
+        if (S.escolhido) telaConfirmar(); else telaInicio(true);
       } catch (err) {
         if (err.codigo === 'NAO_ENCONTRADA' || err.codigo === 'CADASTRO_INCOMPLETO') {
           S.cad.dados = { ...S.cad.dados, telefone: tel };
@@ -210,13 +267,35 @@ function entrouCom(token) {
 // =====================================================================
 //  CADASTRO + FICHA DE ANAMNESE (uma vez só)
 // =====================================================================
-function salvarRascunho() { sessao.set(K_RASCUNHO, JSON.stringify(S.cad)); }
+function salvarRascunho() {
+  sessao.set(K_RASCUNHO, JSON.stringify(S.cad));
+  if (S.fichaGuardada) guardarFicha();
+}
+function guardarFicha() {
+  S.fichaGuardada = true;
+  local.set(K_FICHA, JSON.stringify({ em: Date.now(), cad: S.cad, servico: S.servico }));
+}
+function apagarRascunho() {
+  sessao.del(K_RASCUNHO);
+  local.del(K_FICHA);
+  S.fichaGuardada = false;
+  S.cad = { passo: 1, dados: {}, anamnese: {} };
+}
 
 function progressoHTML() {
-  const n = S.cad.passo, total = PASSOS.length;
-  return `<div class="progresso" aria-label="Passo ${n} de ${total}">
-    <div class="prog-txt"><span>Passo ${n} de ${total}</span><strong>${esc(PASSOS[n - 1].titulo)}</strong></div>
+  const n = S.cad.passo - 1, total = SECOES.length;
+  return `<div class="progresso" aria-label="Parte ${n} de ${total} da ficha">
+    <div class="prog-txt"><span>Parte ${n} de ${total}</span></div>
     <div class="prog-barra"><i style="width:${(n / total) * 100}%"></i></div>
+  </div>`;
+}
+
+function resumoHorario() {
+  const h = S.escolhido;
+  if (!h) return '';
+  return `<div class="resumo-ag">
+    <span class="ra-ic">${icone('agenda')}</span>
+    <div><strong>${esc(diaLongo(chaveDia(h.inicio, tz())))}</strong><span>${intervaloTexto(h.inicio, h.fim, tz())}${S.servico ? ` · ${esc(S.servico)}` : ''}</span></div>
   </div>`;
 }
 
@@ -238,7 +317,7 @@ function telaCadastro(aviso = '') {
         <select id="cd-como">${['', 'Instagram', 'Indicação', 'Google', 'Passou na frente', 'Outro'].map((o) => `<option value="${o}" ${o === (d.como_conheceu || '') ? 'selected' : ''}>${o || 'Escolha'}</option>`).join('')}</select></label>`;
   } else {
     const secao = PASSOS[n - 1].id;
-    corpo = formHTML(S.cad.anamnese, { secaoId: secao }).replace(/<h3>.*?<\/h3>/, '');
+    corpo = formHTML(S.cad.anamnese, { secaoId: secao });
     if (ultimo) {
       corpo += `<fieldset class="consentimento">
         <label class="check"><input type="checkbox" id="cd-verdade"><span>Declaro que as informações que dei são verdadeiras.</span></label>
@@ -248,23 +327,29 @@ function telaCadastro(aviso = '') {
   }
   mostrar(`
     <section class="cartao cadastro">
-      ${progressoHTML()}
+      ${S.escolhido ? passos('Seus dados') : ''}
       ${aviso ? `<p class="aviso">${esc(aviso)}</p>` : ''}
-      ${n === 1 ? '<h2>Seus dados</h2>' : `<h2>${esc(PASSOS[n - 1].titulo)}</h2>`}
+      ${n === 1 ? `<h2>Seus dados</h2>
+        ${S.escolhido ? resumoHorario() : ''}
+        <p class="sub">Você preenche uma vez só. Nas próximas, é só escolher o horário.</p>
+        <p class="ja-tenho"><button type="button" class="btn-link" data-acao="entrar">Já tenho cadastro</button></p>`
+      : `<h2>Sua ficha de cuidado</h2>
+        <p class="sub">Responda com calma. Essas informações ajudam a cuidar bem de você.</p>
+        ${progressoHTML()}`}
       <form id="f-cadastro" class="form" novalidate>
         ${corpo}
         <p class="erro-form" hidden></p>
         <div class="nav-passos">
-          <button type="button" class="btn sec" data-acao="${n === 1 ? 'inicio' : 'passo-voltar'}">${icone('esq')}Voltar</button>
-          <button type="submit" class="btn">${ultimo ? 'Concluir cadastro' : 'Continuar'}${ultimo ? '' : icone('dir')}</button>
+          <button type="button" class="btn sec" data-acao="${n > 1 ? 'passo-voltar' : S.escolhido ? 'agendar-voltar' : 'inicio'}">Voltar</button>
+          <button type="submit" class="btn">${ultimo ? 'Enviar ficha' : 'Continuar'}</button>
         </div>
+        ${n > 1 ? '<button type="button" class="btn-link salvar-depois" data-acao="salvar-depois">Salvar e continuar depois</button>' : ''}
       </form>
     </section>`);
   const form = $('#f-cadastro');
   if (n === 1) {
     form.querySelector('#cd-tel').addEventListener('input', (e) => { e.target.value = mascaraTelefone(e.target.value); });
     form.querySelector('#cd-nasc').addEventListener('input', (e) => { e.target.value = mascaraData(e.target.value); });
-    if (!d.nome) form.querySelector('#cd-nome').focus();
   } else ligarForm(form);
   form.addEventListener('submit', (e) => { e.preventDefault(); avancarCadastro(form); });
 }
@@ -288,15 +373,17 @@ function lerPasso(form) {
 
 async function avancarCadastro(form) {
   erroForm(form, '');
+  limparErros(form);
   const faltando = lerPasso(form);
   salvarRascunho();
   const n = S.cad.passo;
   if (n === 1) {
     const d = S.cad.dados;
-    if (d.nome.length < 3) return erroForm(form, 'Digite seu nome completo.');
-    if (!telefoneValido(d.telefone)) return erroForm(form, 'Digite seu WhatsApp com DDD, ex.: (11) 98765-4321.');
-    if (!d.nascimento || d.nascimento > hojeChave(tz()) || d.nascimento < '1900-01-01') return erroForm(form, 'Digite sua data de nascimento no formato DD/MM/AAAA.');
-    if (d.email && !/^\S+@\S+\.\S+$/.test(d.email)) return erroForm(form, 'Confira o e-mail (ou deixe em branco).');
+    const c = (id) => form.querySelector('#' + id);
+    if (d.nome.length < 3) return erroCampo(c('cd-nome'), d.nome ? 'Digite seu nome completo.' : undefined);
+    if (!telefoneValido(d.telefone)) return erroCampo(c('cd-tel'), d.telefone ? TEL_INVALIDO : undefined);
+    if (!d.nascimento || d.nascimento > hojeChave(tz()) || d.nascimento < '1900-01-01') return erroCampo(c('cd-nasc'), d.nascimentoTxt ? 'Confira a data, no formato DD/MM/AAAA.' : undefined);
+    if (d.email && !/^\S+@\S+\.\S+$/.test(d.email)) return erroCampo(c('cd-email'), 'Confira o e-mail ou deixe em branco.');
   }
   if (faltando.length) {
     marcarFaltando(form, faltando);
@@ -308,28 +395,47 @@ async function avancarCadastro(form) {
     return telaCadastro();
   }
   if (!form.querySelector('#cd-verdade').checked || !form.querySelector('#cd-lgpd').checked) {
-    return erroForm(form, 'Para concluir, marque as duas confirmações acima.');
+    return erroForm(form, 'Para enviar, marque as duas confirmações acima.');
   }
   await comCarregando(form.querySelector('[type=submit]'), async () => {
     try {
       const { nascimentoTxt, ...dados } = S.cad.dados;
       const r = await S.api.cadastrarCliente(SLUG, { ...dados, consentimento: true }, S.cad.anamnese);
       entrouCom(r.token);
-      sessao.del(K_RASCUNHO);
-      S.cad = { passo: 1, dados: {}, anamnese: {} };
+      apagarRascunho();
       S.recemCadastrada = true;
       await carregarSessao();
-      toast(`Cadastro feito, ${primeiroNome(r.nome)}! Agora escolha seu horário.`, { ms: 6000 });
-      telaAgendar();
+      toast('Ficha enviada. Obrigada!', { ms: 6000 });
+      if (S.escolhido) telaConfirmar();
+      else if (S.servico) telaAgendar();
+      else telaInicio(true);
     } catch (err) {
       if (err.codigo === 'JA_CADASTRADA') return telaEntrar(S.cad.dados.telefone, mensagemErro(err));
-      erroForm(form, mensagemErro(err));
+      const m = mensagemErro(err);
+      erroForm(form, /^(Sem conexão|Algo não)/.test(m) ? 'Sua ficha não foi enviada. As respostas continuam aqui: verifique a internet e tente de novo.' : m);
     }
   });
 }
 
+/** "Salvar e continuar depois": a ficha fica só neste celular, por 7 dias, e some quando é enviada. */
+function salvarParaDepois() {
+  const form = $('#f-cadastro');
+  if (form) lerPasso(form);
+  sessao.set(K_RASCUNHO, JSON.stringify(S.cad));
+  guardarFicha();
+  mostrar(`
+    <section class="cartao sucesso">
+      <span class="sucesso-ic">${icone('nota')}</span>
+      <h2>Sua ficha está guardada</h2>
+      <p>Para terminar, abra este mesmo link neste celular. As respostas ficam guardadas por 7 dias.</p>
+      ${S.escolhido ? '<p class="sub">Seu horário ainda não foi reservado. Ele é confirmado no final.</p>' : ''}
+      <button type="button" class="btn largo" data-acao="cadastro">Continuar agora</button>
+      <button type="button" class="btn-link" data-acao="inicio">Voltar ao início</button>
+    </section>`);
+}
+
 // =====================================================================
-//  ESCOLHER HORÁRIO
+//  PASSO 2: DIA E HORA
 // =====================================================================
 async function telaAgendar() {
   mostrar(`<section class="cartao">${carregandoHTML('Buscando horários livres…')}</section>`);
@@ -342,17 +448,17 @@ async function telaAgendar() {
   if (!S.livres.length) {
     const zap = linkWhatsApp(S.perfil.whatsapp, 'Oi! Não encontrei horário livre no site. Tem alguma vaga?');
     return mostrar(`<section class="cartao">
-      <button type="button" class="btn-link voltar-link" data-acao="inicio">${icone('esq')}Voltar</button>
       <h2>Agenda cheia por enquanto</h2>
       <p class="sub">A manicure ainda não liberou novos horários. Volte em breve ou fale com ela.</p>
       ${zap ? `<a class="btn largo" href="${esc(zap)}" target="_blank" rel="noopener">${icone('whats')}Chamar no WhatsApp</a>` : ''}
+      ${temServicos() || S.sessao ? '<button type="button" class="btn-link" data-acao="servico-voltar">Voltar</button>' : ''}
     </section>`);
   }
   const primeiro = chaveDia(S.livres[0].inicio, tz());
   if (!S.dia || !S.livres.some((h) => chaveDia(h.inicio, tz()) === S.dia)) S.dia = primeiro;
   const [y, m] = S.dia.split('-').map(Number);
   S.mes = { ano: y, mes: m };
-  desenharAgenda();
+  desenharAgenda(true);
 }
 
 function infoLivres() {
@@ -361,7 +467,7 @@ function infoLivres() {
   return info;
 }
 
-function desenharAgenda() {
+function desenharAgenda(foco = false) {
   const info = infoLivres();
   const hoje = hojeChave(tz());
   const chaveMes = (a, m) => a * 12 + m;
@@ -370,39 +476,47 @@ function desenharAgenda() {
   const max = chaveMes(...ultimoLivre.split('-').slice(0, 2).map(Number));
   const cur = chaveMes(S.mes.ano, S.mes.mes);
   const doDia = S.livres.filter((h) => chaveDia(h.inicio, tz()) === S.dia);
+  if (S.escolhido && !doDia.some((h) => h.id === S.escolhido.id)) S.escolhido = null;
   mostrar(`
     <section class="cartao">
-      <button type="button" class="btn-link voltar-link" data-acao="inicio">${icone('esq')}Voltar</button>
+      ${passos('Dia e hora')}
       <h2>Escolha o dia</h2>
       <p class="sub">Os dias destacados têm horário livre.</p>
       <div id="cal-cliente">${calendarioHTML({ ano: S.mes.ano, mes: S.mes.mes, info, selecionado: S.dia, hoje, modo: 'cliente', podeVoltar: cur > atual, podeAvancar: cur < max })}</div>
     </section>
     <section class="cartao" id="horarios-dia">
-      <h2>${esc(diaLongo(S.dia))}</h2>
-      ${doDia.length ? `<p class="sub">Escolha o horário (${esc(duracaoTexto(Math.round((new Date(doDia[0].fim) - new Date(doDia[0].inicio)) / 60000)))} de atendimento):</p>
-        <div class="grade-horarios">${doDia.map((h) => `<button type="button" class="horario" data-acao="escolher" data-id="${esc(h.id)}"><strong>${horaTexto(h.inicio, tz())}</strong><small>até ${horaTexto(h.fim, tz())}</small></button>`).join('')}</div>`
+      <h3>${esc(diaLongo(S.dia))}</h3>
+      ${doDia.length ? `<p class="sub">Atendimento de ${esc(duracaoTexto(Math.round((new Date(doDia[0].fim) - new Date(doDia[0].inicio)) / 60000)))}. Escolha a hora:</p>
+        <div class="grade-horarios">${doDia.map((h) => { const sel = h.id === S.escolhido?.id; return `<button type="button" class="horario ${sel ? 'sel' : ''}" aria-pressed="${sel}" data-acao="escolher" data-id="${esc(h.id)}"><strong>${horaTexto(h.inicio, tz())}</strong><small>até ${horaTexto(h.fim, tz())}</small></button>`; }).join('')}</div>`
         : '<p class="sub">Nenhum horário livre neste dia. Escolha um dia destacado no calendário.</p>'}
-    </section>`, false);
+      <form id="f-horario" class="form" novalidate>
+        <p class="erro-form" hidden></p>
+        <div class="nav-passos">
+          ${temServicos() || S.sessao ? '<button type="button" class="btn sec" data-acao="servico-voltar">Voltar</button>' : ''}
+          <button type="submit" class="btn">Continuar</button>
+        </div>
+      </form>
+      ${temServicos() || S.sessao ? '' : '<p class="nao-sou">Já tem horário marcado? <button type="button" class="btn-link" data-acao="entrar">Ver meus horários</button></p>'}
+    </section>`, { foco });
+  $('#f-horario').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!S.escolhido) return erroForm(e.currentTarget, 'Escolha uma hora para continuar.');
+    if (S.sessao) telaConfirmar(); else telaCadastro();
+  });
 }
 
 // =====================================================================
-//  CONFIRMAR
+//  PASSO 3: CONFIRMAR
 // =====================================================================
 function telaConfirmar() {
   const h = S.escolhido;
-  const k = chaveDia(h.inicio, tz());
-  const servicos = S.perfil.servicos || [];
   mostrar(`
     <section class="cartao">
-      <button type="button" class="btn-link voltar-link" data-acao="agendar-voltar">${icone('esq')}Trocar horário</button>
-      <h2>Confirme seu horário</h2>
-      <div class="resumo-ag">
-        <span class="ra-ic">${icone('agenda')}</span>
-        <div><strong>${esc(diaLongo(k))}</strong><span>${intervaloTexto(h.inicio, h.fim, tz())}</span></div>
-      </div>
+      ${passos('Seus dados')}
+      <h2>Está tudo certo?</h2>
+      ${resumoHorario()}
       <form id="f-confirmar" class="form" novalidate>
-        ${servicos.length ? `<label class="campo"><span>Qual serviço você quer?</span>
-          <select id="cf-serv"><option value="">Escolha o serviço</option>${servicos.map((s) => `<option>${esc(s)}</option>`).join('')}</select></label>` : ''}
+        <p>Agendamento para <strong>${esc(S.sessao?.nome || '')}</strong>.</p>
         <label class="campo"><span>Recado para a manicure <span class="opc">opcional</span></span>
           <textarea id="cf-obs" rows="2" maxlength="500" placeholder="Ex.: quero tirar o alongamento antigo"></textarea></label>
         ${S.recemCadastrada ? '' : `<fieldset class="q" data-q="mudou">
@@ -414,8 +528,12 @@ function telaConfirmar() {
           <div class="det" id="cf-mudou-det" hidden><textarea id="cf-saude" rows="2" maxlength="500" placeholder="Conte o que mudou"></textarea></div>
         </fieldset>`}
         <p class="erro-form" hidden></p>
-        <button type="submit" class="btn largo">${icone('check')}Confirmar agendamento</button>
+        <div class="nav-passos">
+          <button type="button" class="btn sec" data-acao="agendar-voltar">Voltar</button>
+          <button type="submit" class="btn">Confirmar agendamento</button>
+        </div>
       </form>
+      <p class="nao-sou">Não é você? <button type="button" class="btn-link" data-acao="trocar-cadastro">Usar outro cadastro</button></p>
     </section>`);
   const form = $('#f-confirmar');
   form.addEventListener('change', (e) => {
@@ -428,24 +546,25 @@ function telaConfirmar() {
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     erroForm(form, '');
-    const serv = form.querySelector('#cf-serv')?.value || '';
-    if (servicos.length && !serv) return erroForm(form, 'Escolha o serviço.');
+    limparErros(form);
     const mudou = form.querySelector('[name=cf-mudou]:checked')?.value === 'Sim';
     const saude = mudou ? form.querySelector('#cf-saude').value.trim() : '';
-    if (mudou && !saude) return erroForm(form, 'Conte rapidinho o que mudou na sua saúde.');
+    if (mudou && !saude) return erroCampo(form.querySelector('#cf-saude'));
     comCarregando(form.querySelector('[type=submit]'), async () => {
       try {
         const r = await S.api.agendar(SLUG, S.token, {
-          horario_id: h.id, servico: serv, observacoes: form.querySelector('#cf-obs').value.trim(), mudanca_saude: saude,
+          horario_id: h.id, servico: S.servico, observacoes: form.querySelector('#cf-obs').value.trim(), mudanca_saude: saude,
         });
         S.api.enviarPush?.(r.notificacao_id);
         avisarDemo('agendou', { nome: S.sessao?.nome });
         S.recemCadastrada = false;
+        S.escolhido = null;
+        S.servico = '';
         await carregarSessao();
         telaSucesso(r);
       } catch (err) {
         if (err.codigo === 'SESSAO_INVALIDA') { local.del(K_TOKEN); S.token = null; S.sessao = null; return telaEntrar('', mensagemErro(err)); }
-        if (err.codigo === 'HORARIO_INDISPONIVEL') { toast(mensagemErro(err), { tipo: 'erro', ms: 6000 }); return telaAgendar(); }
+        if (err.codigo === 'HORARIO_INDISPONIVEL') { S.escolhido = null; toast(mensagemErro(err), { tipo: 'erro', ms: 6000 }); return telaAgendar(); }
         erroForm(form, mensagemErro(err));
       }
     });
@@ -471,9 +590,10 @@ function telaSucesso(a) {
   mostrar(`
     <section class="cartao sucesso">
       <span class="sucesso-ic">${icone('check')}</span>
-      <h2>${confirmado ? 'Horário confirmado!' : 'Pedido enviado!'}</h2>
-      <p class="sucesso-quando"><strong>${esc(diaLongo(k))}</strong><br>${intervaloTexto(a.inicio, a.fim, tz())}${a.servico ? ` · ${esc(a.servico)}` : ''}</p>
-      <p class="sub">${confirmado ? 'A manicure já recebeu o aviso do seu agendamento. Até lá!' : 'A manicure recebeu seu pedido e vai confirmar em breve.'}</p>
+      <h2>${confirmado ? 'Horário agendado!' : 'Pedido enviado!'}</h2>
+      ${confirmado ? `<p class="sucesso-quando">Te esperamos ${esc(naData(k))}, às ${horaTexto(a.inicio, tz())}. 🤍</p>`
+        : `<p class="sucesso-quando">${esc(diaLongo(k))}, às ${horaTexto(a.inicio, tz())}</p><p>A manicure recebeu seu pedido e vai confirmar em breve. 🤍</p>`}
+      ${a.servico ? `<p class="sub">${esc(a.servico)}</p>` : ''}
       ${S.perfil.endereco ? `<p class="sub">${icone('pin')}${esc(S.perfil.endereco)}</p>` : ''}
       <div class="linha-botoes centro">
         <a class="btn sec" href="${esc(linkGoogleAgenda(a))}" target="_blank" rel="noopener">${icone('agenda')}Salvar na minha agenda</a>
@@ -497,9 +617,14 @@ document.addEventListener('click', async (e) => {
   const el = e.target.closest('[data-acao]');
   if (!el) return;
   switch (el.dataset.acao) {
-    case 'inicio': return telaInicio();
+    case 'inicio': return telaInicio(true);
+    case 'novo': S.servico = ''; return temServicos() ? telaServico() : telaAgendar();
+    case 'servico-voltar': return temServicos() ? telaServico() : telaInicio(true);
+    case 'salvar-depois': return salvarParaDepois();
+    case 'apagar-ficha': apagarRascunho(); toast('Ficha apagada deste celular.'); return telaInicio();
+    case 'trocar-cadastro': local.del(K_TOKEN); S.token = null; S.sessao = null; S.recemCadastrada = false; return telaEntrar();
     case 'entrar': return telaEntrar(S.cad.dados.telefone || '');
-    case 'cadastro': if (S.cad.passo < 1) S.cad.passo = 1; return telaCadastro();
+    case 'cadastro': return telaCadastro();
     case 'passo-voltar': {
       const form = $('#f-cadastro');
       if (form) lerPasso(form);
@@ -507,8 +632,8 @@ document.addEventListener('click', async (e) => {
       salvarRascunho();
       return telaCadastro();
     }
-    case 'agendar': return S.token ? telaAgendar() : telaInicio();
-    case 'agendar-voltar': return desenharAgenda();
+    case 'agendar': return telaAgendar();
+    case 'agendar-voltar': return desenharAgenda(true);
     case 'mes-ant':
     case 'mes-prox': {
       let { ano, mes } = S.mes;
@@ -522,8 +647,11 @@ document.addEventListener('click', async (e) => {
       return desenharAgenda();
     }
     case 'escolher': {
-      S.escolhido = S.livres.find((h) => h.id === el.dataset.id);
-      if (S.escolhido) telaConfirmar();
+      S.escolhido = S.livres.find((h) => h.id === el.dataset.id) || null;
+      const y = scrollY;
+      desenharAgenda();
+      scrollTo(0, y);
+      $(`.horario[data-id="${CSS.escape(el.dataset.id)}"]`)?.focus({ preventScroll: true });
       return;
     }
     case 'cancelar': {
@@ -541,7 +669,7 @@ document.addEventListener('click', async (e) => {
         avisarDemo('cancelou', {});
         toast('Horário cancelado. A manicure foi avisada.');
         await carregarSessao();
-        telaInicio();
+        telaInicio(true);
       } catch (err) { toast(mensagemErro(err), { tipo: 'erro', ms: 6000 }); }
       return;
     }

@@ -27,23 +27,26 @@ python3 -m http.server 8000
 Dicas para a demonstração:
 - No site da cliente, faça um cadastro de teste e agende: o aviso chega na hora no app da manicure (com som e contador no sino).
 - Cliente de exemplo que já tem cadastro: telefone **(11) 95555-0101**, nascimento **12/03/1988**.
-- Em **Ajustes → Restaurar dados de exemplo**, tudo volta ao começo.
+- Em **Ajustes** (engrenagem no topo) **→ Restaurar dados de exemplo**, tudo volta ao começo.
 
 ---
 
 ## 2. O que já faz
 
 **App da manicure**
-- **Hoje**: atendimentos do dia em linha do tempo, horários livres, pedidos aguardando confirmação e os próximos atendimentos.
+- **Hoje**: saudação com o seu nome, o próximo atendimento em destaque (com os alertas de saúde), o botão **+ Novo horário** (marcar uma cliente ou abrir um horário livre em qualquer dia), pedidos aguardando confirmação e o resto do dia.
 - **Agenda**: calendário do mês com horários livres e ocupados. Em **Montar agenda**, você escolhe **semana, quinzena ou mês**, os dias de atendimento, a duração (padrão de **3 horas**) e os horários de início. O app cria todos os horários de uma vez e pula os que já existem. Também dá para adicionar um horário avulso, remover um horário ou fechar um dia inteiro (feriado, folga).
 - **Atendimento**: dados da cliente, **alertas de saúde da ficha** (diabetes, alergias, anticoagulante, gestação, micose…), recado da cliente e se ela avisou alguma mudança na saúde. Botões para confirmar, concluir, marcar falta, cancelar e mensagens prontas no WhatsApp (confirmação, lembrete, cancelamento).
 - **Clientes**: busca por nome ou telefone, ficha completa de anamnese, suas anotações particulares, histórico de atendimentos, agendamento manual (para quem marca pelo WhatsApp) e exclusão total dos dados.
-- **Avisos**: cada reserva ou cancelamento feito pelo site gera um aviso com **nome da cliente, dia e hora**. Com o app aberto, aparece na hora. Com as notificações ativadas, chega no celular mesmo com o app fechado.
-- **Ajustes**: seu link para enviar às clientes (copiar ou mandar no WhatsApp), perfil, endereço, serviços oferecidos, duração padrão, antecedência mínima, prazo de cancelamento, confirmação automática ou manual e fuso horário.
+- **Fichas**: todas as fichas num lugar só, com busca e filtro das que têm alertas de saúde ou ainda não foram preenchidas.
+- **Meu link**: o endereço para enviar às clientes (copiar ou mandar no WhatsApp) e a **Aparência**: 6 layouts, 8 combinações de cores e 8 tipos de letra, com prévia antes de usar. As cores e as letras valem para o app e para o site; o layout, para o site.
+- **Avisos** (sino): cada reserva ou cancelamento feito pelo site gera um aviso com **nome da cliente, dia e hora**. Com o app aberto, aparece na hora. Com as notificações ativadas, chega no celular mesmo com o app fechado.
+- **Ajustes** (engrenagem): perfil, endereço, link, serviços oferecidos, duração padrão, antecedência mínima, prazo de cancelamento, confirmação automática ou manual e fuso horário.
 
 **Site da cliente**
-- Primeira vez: **cadastro + ficha de anamnese** em 4 passos curtos (dados, saúde, unhas e pés, preferências) com autorização de uso dos dados (LGPD). É feito **uma única vez**.
-- Depois: a cliente entra com **telefone + data de nascimento** (o celular dela já fica lembrado) e só escolhe o horário.
+- Três passos: **serviço**, **dia e hora**, **seus dados**.
+- Na primeira vez, depois dos dados vem a **ficha de cuidado** (anamnese) em 3 partes curtas, com autorização de uso dos dados (LGPD). É feita **uma única vez**. Dá para **salvar e continuar depois** no mesmo aparelho (guarda por até 7 dias e apaga quando a ficha é enviada).
+- Nas próximas vezes: a cliente entra com **telefone + data de nascimento** (o celular dela já fica lembrado) e só escolhe o horário.
 - Calendário mostra **apenas os horários que a manicure liberou** e que estão livres. Dois clientes nunca conseguem pegar o mesmo horário.
 - Confirmação com botão para salvar na agenda do celular e falar com a manicure no WhatsApp.
 - A cliente vê seus próximos horários e pode cancelar até o prazo definido pela manicure.
@@ -59,6 +62,8 @@ Siga o guia detalhado em **[`supabase/COMO-CONFIGURAR.md`](supabase/COMO-CONFIGU
 1. Crie um projeto grátis em supabase.com.
 2. Em **SQL Editor**, cole todo o arquivo `supabase/schema.sql` e clique em **Run**.
 3. Em **Project Settings → API**, copie a **Project URL** e a chave pública (**publishable** ou **anon**).
+
+> **Já usava uma versão anterior?** Cole também o `supabase/atualizacao-aparencia.sql` no SQL Editor e clique em **Run**. Ele só acrescenta o que falta para a tela Aparência e não apaga nada.
 
 ### Passo 2: preencher o `config.js`
 ```js
@@ -100,7 +105,7 @@ Abra `https://seu-endereco/app.html`, toque em **Criar conta grátis**, depois p
 > No iPhone, as notificações só funcionam com o app instalado na Tela de Início (iOS 16.4 ou mais novo).
 
 ### Passo 8: mandar o link para as clientes
-Em **Ajustes → Seu link de agendamento**, toque em **Copiar link** ou **Enviar no WhatsApp**. Vale colocar o link na bio do Instagram.
+Em **Meu link**, toque em **Copiar link** ou **Enviar no WhatsApp**. Vale colocar o link na bio do Instagram.
 
 ---
 
@@ -110,7 +115,8 @@ Em **Ajustes → Seu link de agendamento**, toque em **Copiar link** ou **Enviar
 |---|---|
 | Nome do app | `config.js` → `NOME_APP` |
 | Perguntas da ficha de anamnese | `js/anamnese.js` → `SECOES` (cada pergunta pode gerar um alerta para a manicure) |
-| Cores e fontes | `css/estilo.css` → variáveis no topo do arquivo |
+| Layout, cores e letras do link e do app | No próprio app, em **Meu link → Aparência** |
+| Criar ou mudar uma combinação de cores ou letra | `css/temas.css` e `js/tema.js` (depois rode `node testes/cores.test.mjs`, que confere se tudo continua legível) |
 | Sistema para uma manicure só | `config.js` → `SLUG_PADRAO: 'seu-link'` (o site abre sem precisar de `?p=`) |
 | Serviços, duração, prazos | No próprio app, em **Ajustes** |
 
@@ -140,16 +146,19 @@ agenda-manicure/
 ├── manifest.webmanifest  Dados para instalar como aplicativo
 ├── sw.js                 Funciona com internet fraca + recebe notificações
 ├── css/estilo.css        Visual do app e do site
+├── css/temas.css         Os 6 layouts, as 8 cores e as 8 letras
 ├── css/demo.css          Visual da página de demonstração
 ├── js/app.js             Telas do app da manicure
 ├── js/agendar.js         Telas do site da cliente
 ├── js/anamnese.js        Perguntas da ficha e alertas de saúde
+├── js/tema.js            Aplica o layout, as cores e as letras escolhidas
 ├── js/api.js             Escolhe entre demonstração e Supabase
 ├── js/api-demo.js        "Servidor" de demonstração (dados de exemplo)
 ├── js/api-supabase.js    Conexão com o Supabase
 ├── js/ui.js · js/util.js Peças de tela, datas, fuso horário, telefone
 ├── icons/                Ícones do aplicativo
 ├── ferramentas/          Gerador de chaves para as notificações
+├── testes/               Testes automáticos (não são usados pelo app)
 └── supabase/             Banco de dados (schema.sql), função de notificação e guia
 ```
 

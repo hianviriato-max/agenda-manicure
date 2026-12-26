@@ -1,0 +1,136 @@
+/* Aparência: cores, letras e layouts escolhidos pela manicure (tela Aparência).
+   Cada opção é um bloco [data-...]; vale para a página toda ou só para a prévia.
+   O teste testes/cores.test.mjs confere se todo texto tem contraste para leitura. */
+
+/* ========== 8 CORES ==========
+   --detalhe é o dourado claro (ou equivalente): só linhas, ícones e enfeites, nunca texto.
+   --primaria é o botão; --acento são links e destaques em texto. */
+/* cores de aviso, iguais em todas as combinações claras (a escura troca no próprio bloco) */
+:root, [data-cores] {
+  --alerta: #a63c08; --alerta-fundo: #fff0e5; --alerta-linha: #f3c6a6; --ok: #1f6350; --ok-fundo: #e3f1ea;
+  --pend: #7c5100; --pend-fundo: #fbeecb; --perigo: #b3261e; --perigo-txt: #ffffff;
+  --sombra-cor: 60 40 20; --sombra-f1: 5%; --sombra-f2: 7%;
+}
+:root, [data-cores=branco-dourado] {
+  color-scheme: light;
+  --bg: #fffcf7; --sup: #ffffff; --sup2: #f2e8da; --ink: #3b2a20; --ink2: #6a5545; --linha: #eadfcd;
+  --detalhe: #d9be85; --primaria: #927029; --primaria-txt: #ffffff; --acento: #7e5e1e;
+  --faixa: #3b2a20; --faixa-txt: #fffcf7; --faixa-sub: #e6d6bb; --nude: #f0e4d1; --barra: #fffcf7;
+}
+[data-cores=creme-dourado] {
+  color-scheme: light;
+  --bg: #f9f1e3; --sup: #fffbf3; --sup2: #efe1c8; --ink: #3a2b1a; --ink2: #67513a; --linha: #e2d1b1;
+  --detalhe: #cda962; --primaria: #82601d; --primaria-txt: #ffffff; --acento: #755619;
+  --faixa: #6a4f1c; --faixa-txt: #fffaf0; --faixa-sub: #f0dfba; --nude: #e6d2ab; --barra: #f9f1e3;
+}
+[data-cores=ouro-rose] {
+  color-scheme: light;
+  --bg: #fff8f5; --sup: #ffffff; --sup2: #f9e7e1; --ink: #452a2b; --ink2: #785457; --linha: #f1d8d0;
+  --detalhe: #dfa999; --primaria: #a2524b; --primaria-txt: #ffffff; --acento: #95473f;
+  --faixa: #8f463f; --faixa-txt: #fff7f4; --faixa-sub: #fbdcd3; --nude: #f3d3c9; --barra: #fff8f5;
+}
+[data-cores=preto-dourado] {
+  color-scheme: dark;
+  --bg: #100f0d; --sup: #1b1916; --sup2: #28241e; --ink: #f8f1e3; --ink2: #c8bca2; --linha: #3d372c;
+  --detalhe: #d9be85; --primaria: #d9be85; --primaria-txt: #1c1507; --acento: #e2c88f;
+  --faixa: #1b1916; --faixa-txt: #f8f1e3; --faixa-sub: #d6c8a9; --nude: #3a3224; --barra: #100f0d;
+  --alerta: #ffb07c; --alerta-fundo: #3a2010; --alerta-linha: #6b3e1c; --ok: #86dcb5; --ok-fundo: #12301f;
+  --pend: #f5d27a; --pend-fundo: #38290c; --perigo: #ff9187; --perigo-txt: #2a0705;
+  --sombra-cor: 0 0 0; --sombra-f1: 30%; --sombra-f2: 28%;
+}
+[data-cores=madeira] {
+  color-scheme: light;
+  --bg: #f8f2eb; --sup: #fffdfa; --sup2: #ecded0; --ink: #36241a; --ink2: #6a4f3e; --linha: #dfccba;
+  --detalhe: #bd926c; --primaria: #7b4c2d; --primaria-txt: #ffffff; --acento: #744526;
+  --faixa: #4f3222; --faixa-txt: #fdf5ec; --faixa-sub: #e7cfb9; --nude: #e2cab3; --barra: #f8f2eb;
+}
+[data-cores=pedra] {
+  color-scheme: light;
+  --bg: #f6f4f1; --sup: #ffffff; --sup2: #e7e2db; --ink: #2f2b27; --ink2: #5f5850; --linha: #d9d2c8;
+  --detalhe: #b6a58d; --primaria: #655744; --primaria-txt: #ffffff; --acento: #5f5140;
+  --faixa: #4a443c; --faixa-txt: #faf8f5; --faixa-sub: #ddd5c9; --nude: #d9d0c3; --barra: #f6f4f1;
+}
+[data-cores=vinho] {
+  color-scheme: light;
+  --bg: #fff6f3; --sup: #ffffff; --sup2: #fbe8e2; --ink: #2a1019; --ink2: #6e4855; --linha: #efd6ce;
+  --detalhe: #d59aa6; --primaria: #8a1538; --primaria-txt: #ffffff; --acento: #8a1538;
+  --faixa: #8a1538; --faixa-txt: #fff4f6; --faixa-sub: #f6c9d5; --nude: #f4d2c6; --barra: #fff6f3;
+}
+[data-cores=vinho-rosado] {
+  color-scheme: light;
+  --bg: #fdf6f5; --sup: #ffffff; --sup2: #f5e3e4; --ink: #3a1a23; --ink2: #74505a; --linha: #ecd3d6;
+  --detalhe: #d3a0a9; --primaria: #a13a55; --primaria-txt: #ffffff; --acento: #95334d;
+  --faixa: #a13a55; --faixa-txt: #fff6f7; --faixa-sub: #ffdde3; --nude: #efced3; --barra: #fdf6f5;
+}
+/* sombra na cor do tema (vale também para a prévia) */
+:root, [data-cores] { --sombra: 0 1px 2px rgb(var(--sombra-cor) / var(--sombra-f1)), 0 8px 24px rgb(var(--sombra-cor) / var(--sombra-f2)); }
+
+/* ========== 8 TIPOGRAFIAS ========== */
+:root, [data-letras] { --numero: var(--titulo); }
+:root, [data-letras=classica] { --titulo: 'Playfair Display', Georgia, serif; --texto: 'DM Sans', system-ui, sans-serif; --peso-tit: 600; --peso-sub: 500; --tit-escala: 1; --tit-esp: -0.005em; }
+[data-letras=delicada] { --titulo: 'Cormorant Garamond', Georgia, serif; --texto: 'Mulish', system-ui, sans-serif; --peso-tit: 600; --peso-sub: 600; --tit-escala: 1.14; --tit-esp: 0; }
+[data-letras=serena] { --titulo: 'Marcellus', Georgia, serif; --texto: 'Nunito Sans', system-ui, sans-serif; --numero: var(--texto); --peso-tit: 400; --peso-sub: 400; --tit-escala: 1; --tit-esp: 0; }
+[data-letras=nobre] { --titulo: 'Cinzel', Georgia, serif; --texto: 'Lato', system-ui, sans-serif; --peso-tit: 600; --peso-sub: 500; --tit-escala: .88; --tit-esp: .01em; }
+[data-letras=editorial] { --titulo: 'Bodoni Moda', Didot, Georgia, serif; --texto: 'Jost', system-ui, sans-serif; --peso-tit: 600; --peso-sub: 500; --tit-escala: .97; --tit-esp: 0; }
+[data-letras=acolhedora] { --titulo: 'Fraunces', Georgia, serif; --texto: 'DM Sans', system-ui, sans-serif; --peso-tit: 600; --peso-sub: 500; --tit-escala: 1; --tit-esp: -0.01em; }
+[data-letras=leve] { --titulo: 'Josefin Sans', system-ui, sans-serif; --texto: 'Open Sans', system-ui, sans-serif; --peso-tit: 600; --peso-sub: 500; --tit-escala: 1.04; --tit-esp: 0; }
+[data-letras=moderna] { --titulo: 'Poppins', system-ui, sans-serif; --texto: 'Poppins', system-ui, sans-serif; --peso-tit: 600; --peso-sub: 500; --tit-escala: .92; --tit-esp: -0.015em; }
+
+/* Escala: título 28/40, subtítulo 20/26, texto 16/17, legenda 13/14 (celular/computador).
+   --tit-escala iguala o tamanho visual das fontes de título. */
+:root { --n-pag: 28px; --n-sub: 20px; --fs-txt: 16px; --fs-leg: 13px; }
+@media (min-width: 900px) { :root { --n-pag: 40px; --n-sub: 26px; --fs-txt: 17px; --fs-leg: 14px; } }
+:root, [data-letras] { --fs-pag: calc(var(--n-pag) * var(--tit-escala)); --fs-sub: calc(var(--n-sub) * var(--tit-escala)); }
+
+/* ========== 6 LAYOUTS ==========
+   medidas usadas no app e no site */
+:root, [data-estilo=estudio] { --raio: 20px; --raio-p: 14px; --raio-btn: 14px; --raio-chip: 999px; --borda: 1px solid var(--linha); --cx-sombra: none; }
+[data-estilo=atelie] { --raio: 3px; --raio-p: 3px; --raio-btn: 3px; --raio-chip: 3px; --borda: 1px solid var(--linha); --cx-sombra: none; }
+[data-estilo=petala] { --raio: 30px; --raio-p: 22px; --raio-btn: 999px; --raio-chip: 999px; --borda: 0 solid transparent; --cx-sombra: var(--sombra); }
+[data-estilo=noite] { --raio: 14px; --raio-p: 10px; --raio-btn: 10px; --raio-chip: 999px; --borda: 1px solid var(--linha); --cx-sombra: none; }
+[data-estilo=moldura] { --raio: 10px; --raio-p: 8px; --raio-btn: 8px; --raio-chip: 8px; --borda: 1px solid var(--linha); --cx-sombra: none; }
+[data-estilo=faixa] { --raio: 18px; --raio-p: 14px; --raio-btn: 14px; --raio-chip: 999px; --borda: 0 solid transparent; --cx-sombra: var(--sombra); }
+
+/* ---------- topo do site da cliente ---------- */
+.site[data-estilo=estudio] .site-topo { text-align: center; padding-bottom: 22px; }
+.site[data-estilo=estudio] .site-marca { border: 1px solid var(--detalhe); border-radius: 50%; }
+.site[data-estilo=estudio] .site-topo h1::after { content: ''; display: block; width: 56px; height: 1px; margin: 14px auto 0; background: var(--detalhe); }
+.site[data-estilo=estudio] :is(.site-info, .site-bio) { justify-content: center; margin-inline: auto; }
+
+.site[data-estilo=atelie] .site-topo { background: var(--sup2); padding: calc(36px + env(safe-area-inset-top, 0px)) 16px 28px; margin-bottom: 20px; }
+.site[data-estilo=atelie] .site-marca { width: auto; height: auto; margin-bottom: 18px; }
+.site[data-estilo=atelie] .site-topo h1 { font-size: calc(clamp(40px, 12vw, 60px) * var(--tit-escala)); line-height: 1; }
+.site[data-estilo=atelie] .site-info { border-top: 1px solid var(--detalhe); padding-top: 14px; margin-top: 18px; }
+
+.site[data-estilo=petala] .site-topo { background: var(--sup2); text-align: center; border-radius: 0 0 50% 50% / 0 0 64px 64px; padding-bottom: 48px; margin-bottom: 18px; }
+.site[data-estilo=petala] .site-marca { background: var(--sup); border-radius: 50%; width: 72px; height: 72px; }
+.site[data-estilo=petala] :is(.site-info, .site-bio) { justify-content: center; margin-inline: auto; }
+
+.site[data-estilo=noite] .site-topo { background: var(--faixa); color: var(--faixa-txt); text-align: center; padding: calc(56px + env(safe-area-inset-top, 0px)) 16px 52px; border-bottom: 1px solid var(--detalhe); margin-bottom: 20px; }
+.site[data-estilo=noite] .site-marca { width: 84px; height: 84px; margin-bottom: 20px; }
+.site[data-estilo=noite] .site-marca .ic { width: 72px; height: 72px; stroke-width: .9; }
+.site[data-estilo=noite] :is(.site-info, .site-bio) { justify-content: center; margin-inline: auto; }
+
+.site[data-estilo=moldura] .site-topo { background: var(--faixa); color: var(--faixa-txt); padding: calc(14px + env(safe-area-inset-top, 0px)) 14px 14px; margin-bottom: 20px; }
+.site[data-estilo=moldura] .site-topo-in { max-width: 860px; border: 1px solid var(--detalhe); padding: 28px 20px; text-align: center; }
+.site[data-estilo=moldura] .site-marca { margin-bottom: 10px; }
+.site[data-estilo=moldura] :is(.site-info, .site-bio) { justify-content: center; margin-inline: auto; }
+
+.site[data-estilo=faixa] .site-topo { background: var(--faixa); color: var(--faixa-txt); padding-bottom: 72px; }
+.site[data-estilo=faixa] .site-topo-in { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 16px; align-items: center; }
+.site[data-estilo=faixa] .site-marca { margin: 0; border-radius: 16px; background: rgb(255 255 255 / 13%); }
+.site[data-estilo=faixa] .site-nome { display: contents; }
+.site[data-estilo=faixa] :is(.site-bio, .site-info) { grid-column: 1 / -1; }
+.site[data-estilo=faixa] .site-corpo { margin-top: -48px; }
+
+.site:is([data-estilo=noite], [data-estilo=moldura], [data-estilo=faixa]) .site-topo :is(.site-bio, .site-info) { color: var(--faixa-sub); }
+
+/* ---------- saudação e destaque do app ---------- */
+[data-estilo=estudio] .ola { border-bottom: 1px solid var(--detalhe); }
+[data-estilo=atelie] .ola { padding-block: 18px; }
+[data-estilo=atelie] .ola h2 { font-size: calc(clamp(36px, 10vw, 52px) * var(--tit-escala)); line-height: 1.02; }
+[data-estilo=petala] .ola { background: var(--sup2); border-radius: var(--raio); padding: 22px; text-align: center; }
+[data-estilo=noite] .ola { text-align: center; padding-block: 18px; border-bottom: 1px solid var(--detalhe); }
+[data-estilo=moldura] .ola { background: var(--faixa); color: var(--faixa-txt); border-radius: var(--raio); padding: 22px; text-align: center; outline: 1px solid var(--detalhe); outline-offset: -9px; }
+[data-estilo=faixa] .ola { background: var(--faixa); color: var(--faixa-txt); border-radius: 24px; padding: 20px; }
+:is([data-estilo=moldura], [data-estilo=faixa]) .ola p { color: var(--faixa-sub); }

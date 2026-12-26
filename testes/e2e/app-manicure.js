@@ -31,7 +31,8 @@ const semFolha = (p) => p.waitForFunction(() => !document.querySelector('.folha-
 const lerDB = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('agenda-manicure-demo-v1')));
 const previa = (p, trecho) => esperarTexto(p, '#lote-previa', trecho);
 async function erroDe(p, form, trecho) {
-  await esperarTexto(p, `${form} .erro-form`, trecho);
+  // o erro aparece no próprio campo ou no fim do formulário
+  await p.waitForFunction(([f, x]) => [...document.querySelectorAll(`${f} .erro-form, ${f} .erro-campo`)].some((e) => !e.hidden && e.textContent.includes(x)), [form, trecho], { timeout: 6000 });
   return true;
 }
 const nomesVisiveis = (p) => p.$$eval('.item-cliente:not([hidden]) .ic-txt strong', (ls) => ls.map((l) => l.childNodes[0].textContent.trim()));
@@ -48,15 +49,17 @@ async function cliqueCard(p, nome, escopo = '#conteudo') {
 
   // ================= HOJE =================
   checa((await txt(p, '.ola-data')) === 'terça-feira, 22 de dezembro', 'Hoje: data por extenso no fuso de SP');
-  checa((await txt(p, '.ola h2')) === 'Bom dia!', 'Hoje: saudação pela hora de SP');
-  const nums = await p.$$eval('.ola-nums > div', (ds) => ds.map((d) => `${d.querySelector('strong').textContent} ${d.querySelector('span').textContent}`));
-  checa(nums.join('|') === '2 atendimentos hoje|1 horário livre hoje|5 nos próximos 7 dias', 'Hoje: números do dia: ' + nums.join(' / '));
+  checa((await txt(p, '.ola h2')) === 'Bom dia, Ana.', 'Hoje: saudação pela hora de SP, com o nome dela');
+  checa((await txt(p, '.ola')).includes('Seus horários de hoje'), 'Hoje: subtítulo');
+  const prim = await txt(p, '.proximo');
+  checa(prim.includes('Atendimento de agora') && prim.includes('08:00') && prim.includes('Mariana Costa') && prim.includes('Diabetes'), 'Hoje: atendimento em destaque, com alerta: ' + prim);
+  checa((await txt(p, '#bloco-hoje .bloco-sub')) === '2 atendimentos hoje · 1 horário livre', 'Hoje: contagem do dia: ' + await txt(p, '#bloco-hoje .bloco-sub'));
   const linha = await p.$$eval('.linha-tempo > *', (els) => els.map((e) => `${e.querySelector('.at-hora strong').textContent} ${(e.querySelector('.at-nome') || e.querySelector('.livre-txt')).textContent}`));
-  checa(linha.join('|') === '08:00 Mariana Costa|11:00 Livre|14:00 Juliana Alves', 'Hoje: linha do tempo em ordem: ' + linha.join(' / '));
-  checa((await txt(p, '.linha-tempo .card-at.st-confirmado .chip-alerta')).includes('Diabetes'), 'Hoje: alerta de saúde no cartão (Diabetes)');
-  const prox = await p.$$eval('.bloco:last-of-type .card-at', (cs) => cs.map((c) => `${c.querySelector('.at-dia')?.textContent} ${c.querySelector('.at-nome').textContent}`));
+  checa(linha.join('|') === '11:00 Livre|14:00 Juliana Alves', 'Hoje: o resto do dia em ordem, sem repetir o destaque: ' + linha.join(' / '));
+  const prox = await p.$$eval('#bloco-proximos .card-at', (cs) => cs.map((c) => `${c.querySelector('.at-dia')?.textContent} ${c.querySelector('.at-nome').textContent}`));
   checa(prox.length === 5 && prox[0] === 'Amanhã Patrícia Lima', 'Hoje: próximos atendimentos: ' + prox.join(' / '));
-  checa((await txt(p, '.bloco:last-of-type .card-at')).includes('Avisou mudança na saúde'), 'Hoje: aviso de mudança na saúde no cartão');
+  checa((await txt(p, '#bloco-proximos .bloco-sub')) === '5 atendimentos nos próximos 7 dias', 'Hoje: contagem da semana');
+  checa((await txt(p, '#bloco-proximos .card-at')).includes('Avisou mudança na saúde'), 'Hoje: aviso de mudança na saúde no cartão');
   checa((await txt(p, '.sino .badge')) === '2' && !(await p.$eval('.sino .badge', (b) => b.hidden)), 'sino com 2 avisos não lidos');
 
   // Agendar no horário livre de hoje (cliente já cadastrada)
@@ -79,8 +82,8 @@ async function cliqueCard(p, nome, escopo = '#conteudo') {
   let t = await toastCom(p, 'Agendado: Larissa Mendes, ter, 22/12 às 11:00.');
   let href = await t.$eval('a', (a) => a.href);
   checa(href.startsWith('https://wa.me/5511955550107?text='), 'toast traz link do WhatsApp da cliente');
-  checa(zap(href) === 'Olá, Larissa! Seu horário no Studio Bella Unhas está confirmado: terça-feira, 22 de dezembro, às 11:00.\nEndereço: Rua das Flores, 120, sala 3 — Centro\nQualquer imprevisto, me avise por aqui. Até lá! 💅', 'texto da confirmação no WhatsApp');
-  await p.waitForFunction(() => document.querySelector('.ola-nums strong')?.textContent === '3');
+  checa(zap(href) === 'Olá, Larissa! Seu horário no Studio Bella Unhas está confirmado: terça-feira, 22 de dezembro, às 11:00.\nEndereço: Rua das Flores, 120, sala 3 — Centro\nQualquer imprevisto, me avise por aqui. Até lá! 🤍', 'texto da confirmação no WhatsApp');
+  await esperarTexto(p, '#bloco-hoje .bloco-sub', '3 atendimentos hoje · 0 horários livres');
   checa(!(await p.$('.card-livre [data-acao="agendar-slot"]')), 'Hoje atualiza: horário das 11:00 ocupado');
   checa((await txt(p, '.sino .badge')) === '2', 'agendamento feito pelo app não gera aviso');
 
@@ -240,11 +243,11 @@ async function cliqueCard(p, nome, escopo = '#conteudo') {
   await clicar(p, '#ag-modo-n');
   checa(await p.$eval('[data-modo="nova"]', (d) => !d.hidden) && await p.$eval('[data-modo="existente"]', (d) => d.hidden), 'troca para "Nova cliente"');
   await clicar(p, `${fN} [type=submit]`);
-  checa(await erroDe(p, '#f-agendar', 'nome completo'), 'nova cliente: exige nome');
+  checa(await erroDe(p, '#f-agendar', 'Preencha este campo para continuar.'), 'nova cliente: exige nome');
   await p.fill('#ag-nome', 'Roberta Nova');
   await p.fill('#ag-tel', '1198');
   await clicar(p, `${fN} [type=submit]`);
-  checa(await erroDe(p, '#f-agendar', 'WhatsApp com DDD'), 'nova cliente: exige telefone válido');
+  checa(await erroDe(p, '#f-agendar', 'Confira o telefone, com DDD.'), 'nova cliente: exige telefone válido');
   await p.fill('#ag-tel', '11955550101');
   await clicar(p, `${fN} [type=submit]`);
   checa(await erroDe(p, '#f-agendar', 'Já existe uma cliente com este telefone'), 'nova cliente: telefone repetido');
@@ -270,8 +273,8 @@ async function cliqueCard(p, nome, escopo = '#conteudo') {
   checa((await txt(p, '.alertas-lista')).includes('Alergia') && (await txt(p, '.alertas-lista')).includes('Acetona e látex'), 'detalhe: alerta da ficha');
   checa((await txt(p, '.dados')).includes('Quero um tom vermelho bem fechado.') && (await txt(p, '.dados')).includes('Agendado pela cliente no site há 3 dias'), 'detalhe: recado e origem');
   const links = await p.$$eval('#conteudo a[href*="wa.me"]', (as) => Object.fromEntries(as.map((a) => [a.textContent.trim(), a.href])));
-  checa(zap(links['Enviar confirmação no WhatsApp'] || 'http://x') === 'Olá, Juliana! Seu horário no Studio Bella Unhas está confirmado: terça-feira, 22 de dezembro, às 14:00.\nEndereço: Rua das Flores, 120, sala 3 — Centro\nQualquer imprevisto, me avise por aqui. Até lá! 💅', 'WhatsApp: confirmação');
-  checa(zap(links['Enviar lembrete'] || 'http://x') === 'Oi, Juliana! Passando para lembrar do seu horário hoje, às 14:00. Te espero! 💅', 'WhatsApp: lembrete ("hoje")');
+  checa(zap(links['Enviar confirmação no WhatsApp'] || 'http://x') === 'Olá, Juliana! Seu horário no Studio Bella Unhas está confirmado: terça-feira, 22 de dezembro, às 14:00.\nEndereço: Rua das Flores, 120, sala 3 — Centro\nQualquer imprevisto, me avise por aqui. Até lá! 🤍', 'WhatsApp: confirmação');
+  checa(zap(links['Enviar lembrete'] || 'http://x') === 'Oi, Juliana! Passando para lembrar do seu horário hoje, às 14:00. Te espero! 🤍', 'WhatsApp: lembrete ("hoje")');
   checa((links.WhatsApp || '').startsWith('https://wa.me/5511955550102?text=Oi%2C%20Juliana!'), 'WhatsApp: conversa com a cliente');
   checa(!(await p.$('[data-status="concluido"]')), 'atendimento que não começou não tem "Marcar como atendida"');
   const idJu = await p.evaluate(() => location.hash.replace('#atendimento-', ''));
@@ -320,11 +323,11 @@ async function cliqueCard(p, nome, escopo = '#conteudo') {
   await ir(p, '#atendimento-' + idJu, 'Atendimento');
   await limparToasts(p);
   await clicar(p, '[data-acao="at-status"][data-status="confirmado"]');
-  await toastCom(p, 'Esse horário acabou de ser ocupado');
+  await toastCom(p, 'Esse horário acabou de ser reservado');
   checa((await pillAt(p)) === 'Cancelado', 'não reativa se o horário já foi ocupado');
 
   // ================= CLIENTES =================
-  await ir(p, '#clientes', 'Clientes');
+  await ir(p, '#clientes', 'Suas clientes');
   checa((await txt(p, '#conta-clientes')) === '8 clientes', 'lista com 8 clientes');
   for (const [q, esperado, rotulo] of [
     ['patricia', 'Patrícia Lima', 'sem acento'], ['PATRÍCIA', 'Patrícia Lima', 'com acento'], ['beatriz mar', 'Beatriz Martins', 'nome e sobrenome'],
@@ -397,13 +400,13 @@ async function cliqueCard(p, nome, escopo = '#conteudo') {
   // excluir cliente
   await ir(p, '#cliente-' + roberta.id, 'Roberta');
   const zapFicha = await p.$eval('#conteudo .alerta-box, #conteudo section:nth-of-type(2)', (s) => s.querySelector('a[href*="wa.me"]')?.href || '');
-  checa(zap(zapFicha || 'http://x') === `Oi, Roberta! Para eu te atender com todo cuidado, preencha sua ficha rapidinho por este link: ${BASE}/agendar.html?p=demo`, 'cliente sem ficha: link para preencher pelo WhatsApp');
+  checa(zap(zapFicha || 'http://x') === `Oi, Roberta! Para eu te atender com todo cuidado, preencha sua ficha de cuidado por este link: ${BASE}/agendar.html?p=demo&ficha=1`, 'cliente sem ficha: link para preencher pelo WhatsApp');
   checa((await txt(p, '#conteudo')).includes('Cadastrada por você.'), 'cliente criada no app: origem');
   await clicar(p, '[data-acao="excluir-cliente"]');
   await folha(p, 'Excluir Roberta Nova?');
   await okConfirmar(p);
   await toastCom(p, 'Cliente excluída.');
-  await view(p, 'Clientes');
+  await view(p, 'Suas clientes');
   checa((await txt(p, '#conta-clientes')) === '7 clientes' && !(await nomesVisiveis(p)).includes('Roberta Nova'), 'excluir cliente');
   db = await lerDB(p);
   checa(!db.agendamentos.some((a) => a.cliente_id === roberta.id), 'excluir cliente apaga os atendimentos dela');
@@ -421,13 +424,19 @@ async function cliqueCard(p, nome, escopo = '#conteudo') {
   checa(db.notificacoes.every((n) => n.lida), 'avisos marcados como lidos no banco');
 
   // ================= AJUSTES =================
-  await ir(p, '#ajustes', 'Ajustes');
-  checa((await txt(p, '#link-ag')) === `${BASE}/agendar.html?p=demo`, 'Ajustes: link de agendamento');
+  await ir(p, '#link', 'Meu link');
+  checa((await txt(p, '#link-ag')) === `${BASE}/agendar.html?p=demo`, 'Meu link: endereço');
   const zapLink = await p.$eval('.link-cartao a[href^="https://wa.me/?text="]', (a) => a.href);
-  checa(zap(zapLink).includes(`${BASE}/agendar.html?p=demo`), 'Ajustes: enviar link no WhatsApp');
+  checa(zap(zapLink).includes(`${BASE}/agendar.html?p=demo`), 'Meu link: enviar no WhatsApp');
+  await clicar(p, '.topo a[href="#ajustes"]');
+  await view(p, 'Ajustes');
   checa(await p.$eval('#aj-slug', (i) => i.readOnly), 'Ajustes: link fixo na demonstração');
   await p.fill('#aj-nome', 'Studio Bella Unhas & Spa');
+  await p.fill('#aj-whats', '119555');
+  await clicar(p, '#f-ajustes [type=submit]');
+  checa(await erroDe(p, '#f-ajustes', 'Confira o telefone, com DDD.'), 'Ajustes: telefone inválido avisa no campo');
   await p.fill('#aj-whats', '11955550199');
+  await p.fill('#aj-apelido', 'Bia');
   await p.fill('#aj-end', 'Av. Central, 500');
   await clicar(p, '#aj-servicos [data-serv="Pedicure"] button');
   await p.fill('#aj-novo-serv', 'Spa dos pés');
@@ -448,9 +457,10 @@ async function cliqueCard(p, nome, escopo = '#conteudo') {
 
   // site com confirmação manual: chega como pedido
   await ir(p, '#hoje', 'Hoje');
+  checa((await txt(p, '.ola h2')) === 'Bom dia, Bia.', 'saudação usa o nome novo');
   const s = await ctx.newPage();
   await s.goto(`${BASE}/agendar.html?p=demo`);
-  await s.waitForSelector('.boas-vindas');
+  await s.waitForSelector('#f-servico');
   checa((await txt(s, '.site-topo h1')) === 'Studio Bella Unhas & Spa', 'site usa o nome novo');
   const entrarSite = async (tel, nasc) => {
     await clicar(s, '[data-acao="entrar"]');
@@ -458,16 +468,21 @@ async function cliqueCard(p, nome, escopo = '#conteudo') {
     await s.fill('#e-tel', tel);
     await s.fill('#e-nasc', nasc);
     await clicar(s, '#f-entrar [type=submit]');
-    await s.waitForSelector('.grade-horarios .horario', { timeout: 8000 });
+    await s.waitForSelector('[data-acao="novo"]', { timeout: 8000 });
   };
-  const agendarSite = async (servico) => {
+  const agendarSite = async (servico, { esperar = '.sucesso' } = {}) => {
+    await clicar(s, '[data-acao="novo"]');
+    await s.waitForSelector('#f-servico');
+    const ops = await s.$$eval('#f-servico input', (o) => o.map((x) => x.value));
+    await clicar(s, `#f-servico input[value="${servico}"]`);
+    await clicar(s, '#f-servico [type=submit]');
+    await s.waitForSelector('.grade-horarios .horario', { timeout: 8000 });
     await clicar(s, '.grade-horarios .horario');
+    await clicar(s, '#f-horario [type=submit]');
     await s.waitForSelector('#f-confirmar');
-    const ops = await s.$$eval('#cf-serv option', (o) => o.map((x) => x.textContent));
-    await s.selectOption('#cf-serv', servico);
     await clicar(s, '#f-confirmar [type=submit]');
     await s.waitForSelector('.sucesso, #f-confirmar .erro-form:not([hidden])', { timeout: 10000 });
-    if (!(await s.$('.sucesso'))) throw new Error('reserva pelo site falhou: ' + (await txt(s, '#f-confirmar .erro-form')));
+    if (!(await s.$(esperar))) throw new Error('resposta inesperada do site: ' + (await txt(s, '#corpo')));
     return ops;
   };
   await entrarSite('11955550105', '18/04/2001');
@@ -489,12 +504,7 @@ async function cliqueCard(p, nome, escopo = '#conteudo') {
   await s.waitForSelector('.meus-horarios');
   checa((await txt(s, '.meus-horarios')).includes('Confirmado'), 'cliente vê o pedido confirmado no site');
   // limite: a cliente já tem 3 horários futuros → o site recusa o 4º
-  await clicar(s, '[data-acao="agendar"]');
-  await s.waitForSelector('.grade-horarios .horario');
-  await clicar(s, '.grade-horarios .horario');
-  await s.waitForSelector('#f-confirmar');
-  await s.selectOption('#cf-serv', 'Manicure');
-  await clicar(s, '#f-confirmar [type=submit]');
+  await agendarSite('Manicure', { esperar: '#f-confirmar .erro-form:not([hidden])' });
   await esperarTexto(s, '#f-confirmar .erro-form', 'já tem 3 horários');
   checa(true, 'site respeita o limite de 3 horários futuros por cliente');
   // cancela um pelo site (fica livre e a manicure é avisada) e pede de novo
@@ -506,8 +516,6 @@ async function cliqueCard(p, nome, escopo = '#conteudo') {
   await toastCom(p, 'Camila Souza');
   checa(true, 'cancelamento pela cliente chega no app');
   // segundo pedido, recusado a partir da lista de avisos
-  await clicar(s, '[data-acao="agendar"]');
-  await s.waitForSelector('.grade-horarios .horario');
   await agendarSite('Manicure');
   await toastCom(p, 'Novo pedido de horário: Camila Souza');
   await ir(p, '#notificacoes', 'Avisos');
@@ -544,7 +552,7 @@ async function cliqueCard(p, nome, escopo = '#conteudo') {
   checa(true, 'restaurar volta os 2 avisos');
 
   // ================= VOLTAR E LINKS DIRETOS =================
-  await ir(p, '#clientes', 'Clientes');
+  await ir(p, '#clientes', 'Suas clientes');
   await p.evaluate(() => [...document.querySelectorAll('.item-cliente')].find((a) => a.innerText.includes('Mariana')).click());
   await view(p, 'Mariana');
   await clicar(p, '.hist-item');
@@ -552,7 +560,7 @@ async function cliqueCard(p, nome, escopo = '#conteudo') {
   await clicar(p, '[data-acao="voltar"]');
   await view(p, 'Mariana');
   await clicar(p, '[data-acao="voltar"]');
-  await view(p, 'Clientes');
+  await view(p, 'Suas clientes');
   checa(await p.$eval('.voltar', (b) => b.hidden) && (await p.$eval('.aba.ativa', (a) => a.dataset.aba)) === 'clientes', 'Voltar desempilha até a lista');
   await p.evaluate(() => [...document.querySelectorAll('.item-cliente')].find((a) => a.innerText.includes('Mariana')).click());
   await view(p, 'Mariana');
@@ -561,7 +569,7 @@ async function cliqueCard(p, nome, escopo = '#conteudo') {
   await p.goBack();
   await view(p, 'Mariana');
   await clicar(p, '[data-acao="voltar"]');
-  await view(p, 'Clientes');
+  await view(p, 'Suas clientes');
   checa(true, 'voltar do navegador + botão Voltar');
   db = await lerDB(p);
   const ju2 = db.clientes.find((c) => c.nome === 'Juliana Alves');

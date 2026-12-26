@@ -61,6 +61,12 @@ const perfil = await api.salvarPerfil({ nome: 'Studio Ana', slug: 'Studio-Ana', 
 ok(perfil.nome === 'Studio Ana' && perfil.slug === 'studio-ana' && perfil.whatsapp === '11955550100' && perfil.email === 'ana@teste.com' && perfil.duracao_padrao === 180 && perfil.fuso === 'America/Sao_Paulo', 'primeiro salvarPerfil cria o perfil (whatsapp normalizado, email junto)', perfil);
 const p2 = await api.salvarPerfil({ servicos: ['Pé e mão', 'Gel'], confirmacao_automatica: true, antecedencia_min_horas: 2 });
 ok(p2.nome === 'Studio Ana' && p2.servicos.length === 2, 'salvarPerfil parcial atualiza só o que veio');
+ok(p2.apelido === '' && JSON.stringify(p2.aparencia) === '{}', 'perfil novo vem com apelido vazio e aparência padrão', p2);
+const ap = { estilo: 'noite', cores: 'vinho', letras: 'nobre' };
+const p3 = await api.salvarPerfil({ apelido: 'Ana', aparencia: ap });
+ok(p3.apelido === 'Ana' && p3.aparencia.estilo === 'noite' && p3.nome === 'Studio Ana', 'salvarPerfil guarda apelido e aparência sem mexer no resto', p3);
+const publico = await api.perfilPublico('studio-ana');
+ok(publico.aparencia.cores === 'vinho' && publico.aparencia.letras === 'nobre' && !('apelido' in publico), 'o site público recebe a aparência escolhida', publico);
 ok(ISO_MS.test(p2.criado_em), 'datas no formato do modo demonstração (toISOString)', p2.criado_em);
 ok((await api.slugDisponivel('studio-ana')) === true && (await api.slugDisponivel('studio-b')) === false && (await api.slugDisponivel('novo-link')) === true, 'slugDisponivel');
 

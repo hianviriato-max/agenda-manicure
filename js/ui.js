@@ -32,6 +32,11 @@ const P = {
   celular: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/>',
   download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
   coracao: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
+  // símbolo da marca: gota de esmalte que forma uma unha arredondada
+  marca: '<path d="M12 2.2C10 5.6 6.2 9.6 6.2 15a5.8 6.6 0 0 0 11.6 0c0-5.4-3.8-9.4-5.8-12.8z"/><path d="M7 18.3c1.2-1.9 2.9-2.9 5-2.9s3.8 1 5 2.9"/>',
+  engrenagem: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  paleta: '<path d="M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2.2a1.8 1.8 0 0 0-1.3 3c.9 1 .4 3-2.5 3z"/><path d="M7.5 10.5h.01M12 7h.01M16.5 10.5h.01"/>',
+  olho: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   esmalte: '<path d="M9 2h6v5H9z"/><path d="M7.5 7h9a1.5 1.5 0 0 1 1.5 1.5V20a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8.5A1.5 1.5 0 0 1 7.5 7z"/><path d="M9 12v6"/>',
 };
 
@@ -107,6 +112,27 @@ export function fecharTodasFolhas() {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && pilha.length) pilha[pilha.length - 1].fechar();
 });
+
+// ---------- erro no próprio campo ----------
+export const VAZIO = 'Preencha este campo para continuar.';
+/** Mostra o erro embaixo do campo e leva a pessoa até ele. Some quando ela mexe no campo. */
+export function erroCampo(campo, texto = VAZIO) {
+  const caixa = campo.closest('.campo') || campo.parentElement;
+  limparErros(caixa);
+  const p = document.createElement('small');
+  p.className = 'erro-campo';
+  p.setAttribute('role', 'alert');
+  p.textContent = texto;
+  caixa.append(p);
+  campo.setAttribute('aria-invalid', 'true');
+  campo.focus({ preventScroll: true });
+  caixa.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  campo.addEventListener('input', () => limparErros(caixa), { once: true });
+}
+export function limparErros(caixa) {
+  $$('.erro-campo', caixa).forEach((e) => e.remove());
+  $$('[aria-invalid]', caixa).forEach((e) => e.removeAttribute('aria-invalid'));
+}
 
 /** Substitui o confirm() do navegador (bloqueado em alguns lugares). */
 export function confirmar({ titulo = 'Tem certeza?', texto = '', ok = 'Confirmar', cancelar = 'Voltar', perigo = false } = {}) {
