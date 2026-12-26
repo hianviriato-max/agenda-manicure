@@ -425,8 +425,8 @@ input[readonly] { opacity: .65; }
 .ap-barra .btn { flex: 1; padding-inline: 10px; }
 
 /* celular em miniatura com o site de verdade dentro (390px reduzidos) */
-.mini { --esc: .36; position: relative; display: block; height: 190px; overflow: hidden; border-radius: calc(var(--raio-p) * .6); border: 1px solid var(--linha); background: var(--bg); pointer-events: none; container-type: inline-size; }
-.mini > .site { width: 360px; min-height: 0; position: absolute; left: 0; top: 0; transform: scale(var(--esc)); transform-origin: 0 0; }
+.mini.tema { --esc: .36; position: relative; display: block; height: 190px; overflow: hidden; border-radius: calc(var(--raio-p) * .6); border: 1px solid var(--linha); background: var(--bg); pointer-events: none; container-type: inline-size; }
+.mini.tema > .site { width: 360px; min-height: 0; position: absolute; left: 0; top: 0; transform: scale(var(--esc)); transform-origin: 0 0; }
 .tema { background: var(--bg); color: var(--ink); font-family: var(--texto); font-size: 16px; }
 .previa-site { border: 1px solid var(--linha); border-radius: 24px; overflow: hidden; }
 .previa-site .site { min-height: 0; pointer-events: none; }
