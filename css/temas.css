@@ -93,22 +93,20 @@
 
 /* ---------- topo do site da cliente ---------- */
 .site[data-estilo=estudio] .site-topo { text-align: center; padding-bottom: 22px; }
-.site[data-estilo=estudio] .site-marca { border: 1px solid var(--detalhe); border-radius: 50%; }
 .site[data-estilo=estudio] .site-topo h1::after { content: ''; display: block; width: 56px; height: 1px; margin: 14px auto 0; background: var(--detalhe); }
 .site[data-estilo=estudio] :is(.site-info, .site-bio) { justify-content: center; margin-inline: auto; }
 
 .site[data-estilo=atelie] .site-topo { background: var(--sup2); padding: calc(36px + env(safe-area-inset-top, 0px)) 16px 28px; margin-bottom: 20px; }
-.site[data-estilo=atelie] .site-marca { width: auto; height: auto; margin-bottom: 18px; }
+.site[data-estilo=atelie] .site-marca { margin-bottom: 18px; }
 .site[data-estilo=atelie] .site-topo h1 { font-size: calc(clamp(40px, 12vw, 60px) * var(--tit-escala)); line-height: 1; }
 .site[data-estilo=atelie] .site-info { border-top: 1px solid var(--detalhe); padding-top: 14px; margin-top: 18px; }
 
 .site[data-estilo=petala] .site-topo { background: var(--sup2); text-align: center; border-radius: 0 0 50% 50% / 0 0 64px 64px; padding-bottom: 48px; margin-bottom: 18px; }
-.site[data-estilo=petala] .site-marca { background: var(--sup); border-radius: 50%; width: 72px; height: 72px; }
 .site[data-estilo=petala] :is(.site-info, .site-bio) { justify-content: center; margin-inline: auto; }
 
 .site[data-estilo=noite] .site-topo { background: var(--faixa); color: var(--faixa-txt); text-align: center; padding: calc(56px + env(safe-area-inset-top, 0px)) 16px 52px; border-bottom: 1px solid var(--detalhe); margin-bottom: 20px; }
-.site[data-estilo=noite] .site-marca { width: 84px; height: 84px; margin-bottom: 20px; }
-.site[data-estilo=noite] .site-marca .ic { width: 72px; height: 72px; stroke-width: .9; }
+.site[data-estilo=noite] .site-marca { margin-bottom: 20px; }
+.site[data-estilo=noite] .site-marca .simbolo { width: 88px; height: 88px; }
 .site[data-estilo=noite] :is(.site-info, .site-bio) { justify-content: center; margin-inline: auto; }
 
 .site[data-estilo=moldura] .site-topo { background: var(--faixa); color: var(--faixa-txt); padding: calc(14px + env(safe-area-inset-top, 0px)) 14px 14px; margin-bottom: 20px; }
@@ -118,7 +116,7 @@
 
 .site[data-estilo=faixa] .site-topo { background: var(--faixa); color: var(--faixa-txt); padding-bottom: 72px; }
 .site[data-estilo=faixa] .site-topo-in { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 16px; align-items: center; }
-.site[data-estilo=faixa] .site-marca { margin: 0; border-radius: 16px; background: rgb(255 255 255 / 13%); }
+.site[data-estilo=faixa] .site-marca { margin: 0; }
 .site[data-estilo=faixa] .site-nome { display: contents; }
 .site[data-estilo=faixa] :is(.site-bio, .site-info) { grid-column: 1 / -1; }
 .site[data-estilo=faixa] .site-corpo { margin-top: -48px; }

@@ -1,5 +1,5 @@
 -- =====================================================================
---  Agenda da Manicure — banco de dados (Supabase / PostgreSQL)
+--  MaHarmonie — banco de dados (Supabase / PostgreSQL)
 --
 --  Como usar: no painel do Supabase abra "SQL Editor" → "New query",
 --  cole ESTE ARQUIVO INTEIRO e clique em "Run".

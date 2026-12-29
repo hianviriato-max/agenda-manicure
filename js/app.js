@@ -1,6 +1,6 @@
 // App da manicure: agenda, atendimentos do dia, clientes/fichas, avisos e ajustes.
 import { carregarApi, MODO, CONFIG, mensagemErro, emPonte } from './api.js';
-import { $, $$, icone, toast, abrirFolha, fecharTodasFolhas, confirmar, comCarregando, carregandoHTML, calendarioHTML, erroCampo, limparErros } from './ui.js';
+import { $, $$, icone, simbolo, toast, abrirFolha, fecharTodasFolhas, confirmar, comCarregando, carregandoHTML, calendarioHTML, erroCampo, limparErros } from './ui.js';
 import {
   esc, FUSO_PADRAO, FUSOS_BR, DIAS_CURTOS, pad, hojeChave, chaveDia, horaTexto, paraInstante, somarDias, somarMeses,
   diaSemana, diaLongo, diaCurto, diaAmigavel, intervaloTexto, duracaoTexto, idade, tempoRelativo, dataCurta,
@@ -16,7 +16,7 @@ import {
   siteExemploHTML, atributosTema, nomeDe,
 } from './tema.js';
 
-const NOME_APP = CONFIG.NOME_APP || 'Agenda da Manicure';
+const NOME_APP = CONFIG.NOME_APP || 'MaHarmonie';
 const raiz = document.getElementById('raiz');
 const S = {
   api: null, user: null, perfil: null, naoLidas: 0,
@@ -181,7 +181,7 @@ const podeFocar = () => navigator.userActivation?.hasBeenActive ?? true;
 
 function telaAuth(conteudo) {
   raiz.innerHTML = `<div class="auth">
-    <div class="auth-marca">${icone('marca')}<span>${esc(NOME_APP)}</span></div>
+    <div class="auth-marca">${simbolo(84)}<span>${esc(NOME_APP)}</span></div>
     <div class="auth-cartao">${conteudo}</div>
   </div>`;
   if (podeFocar()) raiz.querySelector('input')?.focus();
@@ -330,7 +330,7 @@ function montarCasca() {
     ${MODO === 'demo' && !emPonte() ? `<div class="faixa-demo">Demonstração com dados de exemplo · <button type="button" class="btn-link" data-acao="resetar-demo">recomeçar</button></div>` : ''}
     <header class="topo">
       <button type="button" class="btn-icone voltar" data-acao="voltar" aria-label="Voltar" hidden>${icone('voltar')}</button>
-      <span class="topo-marca">${icone('marca')}</span>
+      <span class="topo-marca">${simbolo(40)}</span>
       <div class="topo-txt"><span class="topo-studio">${esc(S.perfil.nome)}</span><h1 id="titulo">Hoje</h1></div>
       <a class="btn-icone sino" href="#notificacoes" aria-label="Avisos">${icone('sino')}<span class="badge" hidden></span></a>
       <a class="btn-icone" href="#ajustes" aria-label="Ajustes">${icone('engrenagem')}</a>
@@ -1890,7 +1890,7 @@ document.addEventListener('click', async (e) => {
     case 'testar-push': {
       try {
         const reg = await navigator.serviceWorker.ready;
-        await reg.showNotification('Nova reserva (teste)', { body: 'Mariana Costa · sáb, 21/12 às 14:00 · Pé e mão', icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', tag: 'teste' });
+        await reg.showNotification('Nova reserva (teste)', { body: 'Mariana Costa · sáb, 21/12 às 14:00 · Pé e mão', icon: 'icons/maharmonie-192.png', badge: 'icons/maharmonie-aviso-96.png', tag: 'teste' });
       } catch { toast('Não foi possível mostrar a notificação.', { tipo: 'erro' }); }
       return;
     }

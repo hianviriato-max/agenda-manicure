@@ -1,7 +1,7 @@
 // Aparência: 6 layouts prontos, 8 combinações de cores e 8 tipografias.
 // As cores e os layouts ficam em css/temas.css; aqui ficam os nomes, as fontes e a aplicação.
 // Para acrescentar uma opção: crie o bloco em css/temas.css e uma linha na lista abaixo.
-import { icone } from './ui.js';
+import { icone, simbolo } from './ui.js';
 import { esc, duracaoTexto } from './util.js';
 
 export const CORES = [
@@ -90,7 +90,7 @@ export function aplicarGuardada(chave) {
 export function topoSiteHTML(p) {
   return `<header class="site-topo">
     <div class="site-topo-in">
-      <span class="site-marca">${icone('marca')}</span>
+      <span class="site-marca">${simbolo(64)}</span>
       <div class="site-nome">
         <h1>${esc(p.nome)}</h1>
         ${p.bio ? `<p class="site-bio">${esc(p.bio)}</p>` : ''}

@@ -1,4 +1,4 @@
-# Agenda da Manicure
+# MaHarmonie
 
 Plataforma para manicures com duas partes ligadas ao mesmo banco de dados:
 
@@ -115,7 +115,8 @@ Em **Meu link**, toque em **Copiar link** ou **Enviar no WhatsApp**. Vale coloca
 
 | O quê | Onde |
 |---|---|
-| Nome do app | `config.js` → `NOME_APP` |
+| Nome do app | `config.js` → `NOME_APP`, `manifest.webmanifest` e os títulos de `app.html`, `agendar.html` e `index.html` |
+| Ícone | `icons/maharmonie.svg` (desenho original) e os `.png` da mesma pasta |
 | Perguntas da ficha de anamnese | `js/anamnese.js` → `SECOES` (cada pergunta pode gerar um alerta para a manicure) |
 | Layout, cores e letras do link e do app | No próprio app, em **Meu link → Aparência** |
 | Criar ou mudar uma combinação de cores ou letra | `css/temas.css` e `js/tema.js` (depois rode `node testes/cores.test.mjs`, que confere se tudo continua legível) |

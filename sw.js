@@ -1,11 +1,11 @@
 // Service worker do app da manicure:
 //  - deixa o app abrir mesmo com internet ruim (guarda as telas);
 //  - mostra a notificação quando chega uma reserva (push).
-const VERSAO = 'agenda-v3';
+const VERSAO = 'agenda-v4';
 const ARQUIVOS = [
   './', './app.html', './agendar.html', './config.js', './manifest.webmanifest', './css/temas.css', './css/estilo.css',
   './js/app.js', './js/agendar.js', './js/api.js', './js/api-demo.js', './js/api-supabase.js', './js/ui.js', './js/tema.js',
-  './js/util.js', './js/anamnese.js', './js/vendor/supabase.js', './icons/icon-192.png', './icons/badge-96.png',
+  './js/util.js', './js/anamnese.js', './js/vendor/supabase.js', './icons/maharmonie.svg', './icons/maharmonie-192.png', './icons/maharmonie-aviso-96.png',
 ];
 
 self.addEventListener('install', (e) => {
@@ -38,8 +38,8 @@ self.addEventListener('push', (e) => {
   const titulo = d.title || 'Nova reserva';
   e.waitUntil(self.registration.showNotification(titulo, {
     body: d.body || 'Abra o app para ver os detalhes.',
-    icon: 'icons/icon-192.png',
-    badge: 'icons/badge-96.png',
+    icon: 'icons/maharmonie-192.png',
+    badge: 'icons/maharmonie-aviso-96.png',
     tag: d.tag || undefined,
     renotify: !!d.tag,
     vibrate: [100, 60, 100],

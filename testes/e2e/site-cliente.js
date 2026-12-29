@@ -34,8 +34,11 @@ async function preencherFicha(p) {
   await clicar(p, '#f-cadastro [type=submit]');
 }
 
+// Relógio fixo num sábado à noite: o primeiro horário livre fica a mais de 24h, então dá para testar o cancelamento.
+const SABADO = '2026-12-26T19:00:00-03:00';
+
 (async () => {
-  const { browser, ctx, erros } = await abrir({ viewport: { width: 390, height: 844 } });
+  const { browser, ctx, erros } = await abrir({ viewport: { width: 390, height: 844 }, agora: process.env.AGORA || SABADO });
   const p = await ctx.newPage();
   const passoAtual = () => texto(p, '.passos .atual span');
 

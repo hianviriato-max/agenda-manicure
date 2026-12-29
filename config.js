@@ -1,5 +1,5 @@
 /*
- * Configuração do Agenda da Manicure
+ * Configuração do MaHarmonie
  * ----------------------------------
  * Enquanto SUPABASE_URL estiver vazio, o app roda em MODO DEMONSTRAÇÃO:
  * tudo funciona com dados de exemplo guardados só neste navegador.
@@ -8,7 +8,7 @@
  */
 window.APP_CONFIG = {
   // Nome que aparece no app e no site
-  NOME_APP: 'Agenda da Manicure',
+  NOME_APP: 'MaHarmonie',
 
   // Supabase (banco de dados online) → Project Settings → API
   SUPABASE_URL: 'https://femkkryauazahnnytcim.supabase.co',   // ex.: 'https://abcdefghijk.supabase.co'

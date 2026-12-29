@@ -170,7 +170,7 @@ const erro = (p, form, x) => p.waitForFunction(([f, t]) => [...document.querySel
   });
   await s.reload();
   await s.waitForSelector('#f-servico');
-  checa((await tema(s)) === 'estudio/preto-dourado/classica' && !(await s.$('img')), 'opção desconhecida vira a padrão');
+  checa((await tema(s)) === 'estudio/preto-dourado/classica' && !(await s.$('img:not(.simbolo)')) && (await s.$$eval('img.simbolo', (l) => l.every((x) => x.naturalWidth > 0 && x.getAttribute('src') === 'icons/maharmonie.svg'))), 'opção desconhecida vira a padrão');
 
   checa(erros.length === 0, 'sem erros no console: ' + erros.join(' | '));
   await browser.close();

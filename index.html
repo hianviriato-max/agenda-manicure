@@ -3,11 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Agenda da Manicure</title>
-  <meta name="claude:search" content="Demonstração interativa de um app de agenda para manicures ligado a um site de agendamento: dois celulares lado a lado, o app da manicure e o site da cliente, com cadastro, ficha de anamnese, escolha de horário e aviso de nova reserva em tempo real. Visual claro em branco e dourado, com 6 layouts, 8 cores e 8 letras para personalizar.">
+  <title>MaHarmonie</title>
+  <meta name="claude:search" content="MaHarmonie: demonstração interativa de um app de agenda para manicures ligado a um site de agendamento: dois celulares lado a lado, o app da manicure e o site da cliente, com cadastro, ficha de anamnese, escolha de horário e aviso de nova reserva em tempo real. Visual claro em branco e dourado, com 6 layouts, 8 cores e 8 letras para personalizar.">
   <meta name="description" content="App de agenda para manicure com site de agendamento e ficha de anamnese das clientes.">
+  <meta property="og:site_name" content="MaHarmonie">
+  <meta property="og:title" content="MaHarmonie">
+  <meta property="og:description" content="Agenda, clientes e fichas da manicure, com link de agendamento.">
+  <meta property="og:image" content="https://hianviriato-max.github.io/agenda-manicure/icons/maharmonie-maskable-512.png">
   <meta name="theme-color" content="#fffcf7">
-  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="icon" type="image/svg+xml" href="icons/maharmonie.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/maharmonie-192.png">
+  <link rel="apple-touch-icon" href="icons/maharmonie-180.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600&family=DM+Sans:wght@400;500;600;700&display=swap">
@@ -19,7 +25,7 @@
 <body class="demo">
   <header class="demo-faixa">
     <div class="demo-in">
-      <p class="demo-marca"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.2C10 5.6 6.2 9.6 6.2 15a5.8 6.6 0 0 0 11.6 0c0-5.4-3.8-9.4-5.8-12.8z"/><path d="M7 18.3c1.2-1.9 2.9-2.9 5-2.9s3.8 1 5 2.9"/></svg><span id="nome-app">Agenda da Manicure</span></p>
+      <p class="demo-marca"><img class="simbolo" src="icons/maharmonie.svg" alt="" width="44" height="44"><span id="nome-app">MaHarmonie</span></p>
       <h1>Sua agenda organizada. Seu link com a sua cara.</h1>
       <p class="demo-lead" id="lead">Experimente os dois lados: agende um horário de teste no site da cliente e veja o aviso chegar no app da manicure.</p>
     </div>
@@ -71,7 +77,7 @@
   <script type="module">
     import { MODO, CONFIG } from './js/api.js';
     {
-      const nome = CONFIG.NOME_APP || 'Agenda da Manicure';
+      const nome = CONFIG.NOME_APP || 'MaHarmonie';
       document.getElementById('nome-app').textContent = nome;
       if (MODO !== 'demo') {
         document.getElementById('modo-demo').hidden = true;

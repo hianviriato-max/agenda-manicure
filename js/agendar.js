@@ -2,7 +2,7 @@
 // Na primeira vez, "seus dados" inclui o cadastro com a ficha de anamnese (uma vez só).
 // O modelo das unhas (formato, comprimento e cor) pode mudar a cada horário.
 import { carregarApi, MODO, CONFIG, mensagemErro, avisarDemo } from './api.js';
-import { $, icone, toast, confirmar, comCarregando, carregandoHTML, calendarioHTML, erroCampo, limparErros } from './ui.js';
+import { $, icone, simbolo, toast, confirmar, comCarregando, carregandoHTML, calendarioHTML, erroCampo, limparErros } from './ui.js';
 import {
   esc, FUSO_PADRAO, pad, hojeChave, chaveDia, horaTexto, paraInstante, somarDias, diaSemana, diaLongo, diaAmigavel,
   intervaloTexto, duracaoTexto, formatarTelefone, mascaraTelefone, mascaraData, linkWhatsApp, primeiroNome,
@@ -60,7 +60,7 @@ async function iniciar() {
     return telaErro('Não foi possível abrir', mensagemErro(e));
   }
   if (!S.perfil) return telaErro('Agenda não encontrada', 'Confira se o link está completo ou peça um novo para a sua manicure.');
-  document.title = `Agendar horário · ${S.perfil.nome}`;
+  document.title = `Agendar horário · ${S.perfil.nome} · MaHarmonie`;
   lerRascunho();
   montarCasca();
   if (MODO === 'demo') S.api.aoMudarAgenda(atualizarTopo); // a prévia ao lado muda na hora quando a manicure troca o estilo
@@ -99,7 +99,7 @@ async function carregarSessao() {
 
 function telaErro(titulo, texto) {
   const { estilo } = normalizarAparencia(S.perfil?.aparencia);
-  raiz.innerHTML = `<div class="site" data-estilo="${estilo}"><header class="site-topo"><div class="site-topo-in"><span class="site-marca">${icone('marca')}</span><div class="site-nome"><h1>${esc(titulo)}</h1><p class="site-bio">${esc(texto)}</p></div></div></header></div>`;
+  raiz.innerHTML = `<div class="site" data-estilo="${estilo}"><header class="site-topo"><div class="site-topo-in"><span class="site-marca">${simbolo(64)}</span><div class="site-nome"><h1>${esc(titulo)}</h1><p class="site-bio">${esc(texto)}</p></div></div></header></div>`;
 }
 
 function montarCasca() {
@@ -111,6 +111,7 @@ function montarCasca() {
     <footer class="site-rodape">
       ${zap ? `<a href="${esc(zap)}" target="_blank" rel="noopener">${icone('whats')}Dúvidas? Fale com a manicure: ${esc(formatarTelefone(p.whatsapp))}</a>` : ''}
       <p>Seus dados ficam guardados com segurança e só a manicure tem acesso.</p>
+      <p class="feito-com">${simbolo(24)}<span>MaHarmonie</span></p>
     </footer>
   </div>`;
   if (p.aparencia) aplicarAparencia(p.aparencia, K_APARENCIA); else aplicarAparencia({});

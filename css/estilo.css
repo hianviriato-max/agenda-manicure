@@ -180,7 +180,7 @@ input[readonly] { opacity: .65; }
 .cartao { background: var(--sup); border: var(--borda); border-radius: var(--raio); box-shadow: var(--cx-sombra); padding: 18px; }
 .cartao + .cartao, .cartao + .form, .form + .cartao { margin-top: 14px; }
 .cartao > h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-.cartao > h3 .ic, .vazio > .ic, .opcao .op-ic, .site-marca .ic, .auth-marca .ic { stroke-width: 1.25; }
+.cartao > h3 .ic, .vazio > .ic, .opcao .op-ic { stroke-width: 1.25; }
 .cartao > h3 .ic { color: var(--acento); }
 .cartao > .sub + * { margin-top: 12px; }
 .cartao > :is(.campo, .duas) + :is(.campo, .duas, .interruptor) { margin-top: 18px; }
@@ -207,11 +207,12 @@ input[readonly] { opacity: .65; }
 .topo-txt { flex: 1; display: grid; }
 .topo-studio { font-size: var(--fs-leg); color: var(--ink2); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topo h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* ícone do MaHarmonie: cores próprias, com um contorno leve para não sumir no fundo claro */
+.simbolo { display: block; flex: none; border-radius: 22%; box-shadow: 0 0 0 1px rgb(90 34 71 / 12%); }
 /* na tela Hoje o título é a saudação; o topo mostra só a marca e o nome do studio */
 .tela[data-view=hoje] .topo h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .tela[data-view=hoje] .topo-studio { font-size: 16px; color: var(--ink); }
-.topo-marca { display: none; color: var(--detalhe); }
-.topo-marca .ic { width: 32px; height: 32px; stroke-width: 1.25; display: block; margin: 0 6px 0 -4px; }
+.topo-marca { display: none; flex: none; margin: 0 10px 0 0; }
 .tela[data-view=hoje] .topo-marca { display: block; }
 .sino .badge { position: absolute; top: 4px; right: 2px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--primaria); color: var(--primaria-txt); font: 700 12px/20px var(--texto); text-align: center; box-shadow: 0 0 0 2px var(--bg); }
 .conteudo { padding: 14px max(16px, env(safe-area-inset-right, 0px)) 28px max(16px, env(safe-area-inset-left, 0px)); outline: none; }
@@ -455,7 +456,6 @@ input[readonly] { opacity: .65; }
 /* telas de login */
 .auth { min-height: 100vh; min-height: 100dvh; display: grid; align-content: center; justify-items: center; gap: 20px; padding: 32px 16px; background: var(--sup2); }
 .auth-marca { display: grid; justify-items: center; gap: 8px; color: var(--ink); font: var(--peso-sub) var(--fs-sub)/1.3 var(--titulo); }
-.auth-marca .ic { width: 56px; height: 56px; color: var(--acento); }
 .auth-cartao { width: min(440px, 100%); background: var(--bg); border: var(--borda); border-radius: var(--raio); padding: 26px 22px; box-shadow: var(--sombra); }
 .auth-cartao h1 { margin-bottom: 6px; }
 .auth-cartao .sub { margin-bottom: 16px; }
@@ -467,8 +467,8 @@ input[readonly] { opacity: .65; }
 .site { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
 .site-topo { padding: calc(26px + env(safe-area-inset-top, 0px)) 16px 20px; }
 .site-topo-in { max-width: 600px; margin: 0 auto; }
-.site-marca { display: inline-grid; place-items: center; width: 60px; height: 60px; margin-bottom: 12px; color: var(--detalhe); }
-.site-marca .ic { width: 40px; height: 40px; }
+.site-marca { display: inline-block; margin-bottom: 14px; }
+.feito-com { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 6px; font-weight: 600; }
 .site-topo h1 { overflow-wrap: break-word; }
 .site-bio { max-width: 46ch; margin-top: 10px; color: var(--ink2); }
 .site-info { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 12px; color: var(--ink2); font-size: 15px; }

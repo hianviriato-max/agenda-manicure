@@ -1,4 +1,4 @@
-# Agenda da Manicure
+# MaHarmonie
 
 App de celular para a manicure controlar agenda, atendimentos e fichas de anamnese, ligado a um site onde as clientes fazem o cadastro e marcam o horário.
 
